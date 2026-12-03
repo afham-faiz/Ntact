@@ -23,7 +23,6 @@ import { RecordingBuilder, type LandmarkRecording } from '../../tracking/recordi
 import { HandTracker, type QualityAdvisory, type QualityReason, type SideSource, type TrackedFrame } from '../../tracking/tracker';
 import type { TrackStatus } from '../../tracking/stabiliser';
 import { Cues } from './cues';
-import { ART_DARK, paintHand } from './handArt';
 
 /**
  * What a person seems to need help with, worked out from how the session is going.
@@ -364,8 +363,7 @@ export class LiveRun {
       active: state ? state.blockers.filter((blocker) => blocker !== 'not-at-start').length === 0 : frame.quality.ok,
       now: frame.t,
       pulseAt: this.pulseAt,
-      // A replay has no camera picture, so the hand itself is drawn under the skeleton.
-      underlay: replay ? (ctx, points) => paintHand(ctx, points, ART_DARK, [], frame.status === 'holding' ? 0.4 : 1) : undefined,
+      // A replay has no camera picture: the landmarks alone are drawn, on the dark stage, as the camera would show them.
     });
   }
 

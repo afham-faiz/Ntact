@@ -44,6 +44,8 @@ export function AssessmentFlow({
   audience,
   replay = false,
   allowDebug = false,
+  autoStart = false,
+  detectHand = false,
   onExit,
   onSaved,
   className,
@@ -54,6 +56,10 @@ export function AssessmentFlow({
   /** Play the labelled synthetic sequence instead of opening the camera. */
   replay?: boolean;
   allowDebug?: boolean;
+  /** Open the camera straight away, without the setup card. */
+  autoStart?: boolean;
+  /** Follow whichever hand the camera sees, and save the session for that hand. */
+  detectHand?: boolean;
   onExit(): void;
   onSaved?(session: AssessmentSession | null): void;
   className?: string;
@@ -71,11 +77,12 @@ export function AssessmentFlow({
 
   const finished = useCallback(
     (result: RunResult) => {
-      const session = saveRun(subject.patient, subject.setup, result);
+      const patientNow = detectHand && result.detectedHand ? { ...subject.patient, hand: result.detectedHand } : subject.patient;
+      const session = saveRun(patientNow, subject.setup, result);
       setOutcome({ session, previous: session ? previousOf(demoStore.getState().assessmentSessions ?? [], session) : null });
       onSaved?.(session);
     },
-    [onSaved, subject],
+    [onSaved, subject, detectHand],
   );
 
   if (outcome) {
@@ -146,7 +153,8 @@ export function AssessmentFlow({
       audience={audience}
       allowDebug={allowDebug}
       // Going again keeps the choices already made: straight back to the camera.
-      autoStart={round > 0 && !useReplay}
+      autoStart={(autoStart || round > 0) && !useReplay}
+      detectHand={detectHand}
       onClose={onExit}
       onFinished={finished}
       onUseBackup={useReplay ? undefined : () => setUseReplay(true)}

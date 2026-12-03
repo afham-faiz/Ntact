@@ -48,7 +48,7 @@ function line(ctx: CanvasRenderingContext2D, a: ScreenPoint, b: ScreenPoint): vo
 }
 
 function pill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, tone: Grade): void {
-  ctx.font = `700 ${size}px "Manrope Variable", Manrope, system-ui, sans-serif`;
+  ctx.font = `700 ${size}px "Figtree Variable", system-ui, sans-serif`;
   const width = ctx.measureText(text).width + size * 0.9;
   const height = size * 1.55;
   const radius = height / 2;

@@ -2,11 +2,15 @@
  * The /demo front door and the 3D hand's poses. The hand itself needs WebGL, which
  * jsdom does not have: there the figure keeps its label and draws nothing.
  */
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MOVE_SECONDS, POSES, digitBonePattern, mixPoses, moveProgress, poseAt } from '../src/components/hand3d/poses';
+import { DeviceProvider } from '../src/app/DeviceContext';
+import { ToastProvider } from '../src/components/Toast';
 import { demoStore } from '../src/demo/store';
+import { MockDeviceAdapter } from '../src/devices/MockDeviceAdapter';
+import { DemoPage } from '../src/features/demo/DemoPage';
 import { FrontDoor } from '../src/features/front/FrontDoor';
 
 beforeEach(() => {
@@ -88,6 +92,35 @@ describe('front door', () => {
     const order = { 'Same-day review': 0, 'Review soon': 1, 'No current review trigger': 2 } as const;
     const levels = rows.map((row) => Object.entries(order).find(([label]) => row.textContent?.includes(label))![1]);
     expect([...levels].sort()).toEqual(levels);
+  });
+});
+
+describe('demo controls', () => {
+  it('leads to the app, the portal and the walkthrough, has no judge demo, and keeps the Bluetooth log behind a toggle', () => {
+    const adapter = new MockDeviceAdapter({
+      getDevice: () => demoStore.getState().device,
+      setDevice: (device) => demoStore.setDevice(device),
+      getScenario: () => demoStore.getState().scenario,
+      clearDropLink: () => demoStore.setScenario({ dropLinkOnNextTest: false }),
+      log: (entry) => demoStore.logDevice({ ...entry, via: 'mock' }),
+      subscribe: (listener) => demoStore.subscribe(listener),
+    });
+    render(
+      <MemoryRouter>
+        <DeviceProvider adapter={adapter}>
+          <ToastProvider>
+            <DemoPage />
+          </ToastProvider>
+        </DeviceProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Demo controls.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open the walkthrough/ })).toHaveAttribute('href', '/present');
+    expect(screen.getByRole('region', { name: 'Preflight check' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/judge|six-scene/i);
+    expect(screen.queryByRole('button', { name: 'Clear log' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Bluetooth log/ }));
+    expect(screen.getByRole('button', { name: 'Clear log' })).toBeInTheDocument();
   });
 });
 

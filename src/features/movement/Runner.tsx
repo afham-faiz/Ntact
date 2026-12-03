@@ -434,13 +434,15 @@ export interface RunnerProps {
   onFinished(result: RunResult): void;
   /** Offered when the camera cannot be used. */
   onUseBackup?(): void;
+  /** Follow whichever hand the camera sees, instead of expecting `hand`, which is then only the first guess. */
+  detectHand?: boolean;
   className?: string;
 }
 
 const iconButton = 'glass grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-white';
 const card = 'glass rounded-[22px] px-4 py-3.5 short:rounded-[18px] short:px-3 short:py-2';
 
-export function Runner({ setup, hand, title, recording = null, audience, autoStart = false, allowDebug = false, debugInitially = false, onClose, onFinished, onUseBackup, className }: RunnerProps) {
+export function Runner({ setup, hand: expected, title, recording = null, audience, autoStart = false, allowDebug = false, debugInitially = false, onClose, onFinished, onUseBackup, detectHand = false, className }: RunnerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -470,7 +472,7 @@ export function Runner({ setup, hand, title, recording = null, audience, autoSta
   useEffect(() => {
     const created = new LiveRun({
       setup,
-      hand,
+      hand: detectHand ? null : expected,
       cameraSetup: choices.current.cameraSetup,
       facing: choices.current.facing,
       recording,
@@ -487,7 +489,7 @@ export function Runner({ setup, hand, title, recording = null, audience, autoSta
       created.dispose();
       setRun(null);
     };
-  }, [attempt, setup, hand, recording, allowDebug]);
+  }, [attempt, setup, expected, detectHand, recording, allowDebug]);
 
   const snapshot = useSyncExternalStore(run?.subscribe ?? NO_SUBSCRIPTION, run?.getSnapshot ?? IDLE_SNAPSHOT, run?.getSnapshot ?? IDLE_SNAPSHOT);
 
@@ -539,7 +541,10 @@ export function Runner({ setup, hand, title, recording = null, audience, autoSta
   const tone = feedback?.tone ?? (snapshot.tracking?.usable ? 'good' : 'guide');
   const recordingNow = engine !== null && !engine.paused && ['ready', 'holding', 'release'].includes(engine.phase);
   const advisory = snapshot.tracking?.advisories[0];
-  const wrongHand = snapshot.tracking?.sideConfirmed && snapshot.tracking.side !== null && snapshot.tracking.side !== hand && setup !== null;
+  const seenSide = snapshot.tracking?.sideConfirmed ? snapshot.tracking.side : null;
+  // Detecting the hand, everything follows the hand in the picture; otherwise a different hand is pointed out.
+  const hand: Hand = detectHand ? (seenSide ?? expected) : expected;
+  const wrongHand = !detectHand && seenSide !== null && seenSide !== expected && setup !== null;
   // Side-on, the read-out follows the finger the camera can actually see.
   const seenDigit = snapshot.tracking?.view ? nearestDigit(snapshot.tracking.view) : null;
   const shownDigit: Finger = setup ? (setup.definition.digits === 'fingers' && seenDigit ? seenDigit : setup.focus) : freeDigit;
@@ -563,7 +568,7 @@ export function Runner({ setup, hand, title, recording = null, audience, autoSta
           <h1 className="truncate text-[18px] font-bold leading-6 tracking-[-0.02em]">{title}</h1>
           {setup ? (
             <p className="truncate text-[12.5px] leading-4 text-ink-soft short:hidden">
-              {hand === 'left' ? 'Left' : 'Right'} hand{setup.definition.digits === 'one-finger' ? `, ${fingerWords(setup.focus)}` : ''}. Demonstration assessment
+              {detectHand && !seenSide ? 'Either hand' : hand === 'left' ? 'Left hand' : 'Right hand'}{setup.definition.digits === 'one-finger' ? `, ${fingerWords(setup.focus)}` : ''}. Demonstration assessment
             </p>
           ) : null}
         </div>
@@ -605,7 +610,7 @@ export function Runner({ setup, hand, title, recording = null, audience, autoSta
                 ) : null}
                 {recording ? (
                   <span className="hidden max-w-[240px] rounded-[12px] bg-white/95 px-3 py-1.5 text-right text-[11.5px] font-medium leading-4 text-ink-soft shadow-soft @3xl:block">
-                    A drawn hand from the kinematic model. Not a person, and not a measurement.
+                    Synthetic landmarks from the hand model. Not a person, and not a measurement.
                   </span>
                 ) : null}
               </div>

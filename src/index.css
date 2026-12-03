@@ -1,12 +1,14 @@
 @import "tailwindcss";
 
 /*
-  Ntact design tokens, direction 4: the pitch-deck palette, on glass.
+  Ntact design tokens: the 2026 redesign, in the style of the front door at /demo.
 
   Colours are sampled from the team's slides: deep navy (#14213D), gold (#ECB424), a
-  mid blue for data (#2E4A7D) and red (#B8413C). White is the ground. Red is kept for
-  things that need attention; it is never decoration. Surfaces are frosted glass over a
-  softly lit ground, with real shadows, so the app has depth without clutter.
+  mid blue for data (#2E4A7D) and red (#B8413C). Red is kept for things that need
+  attention; it is never decoration. Statements and large figures are set in a
+  regular-weight serif (Lora), everything else in a clean grotesk (Figtree). Surfaces
+  are solid white with a hairline edge and a soft shadow, on a pale blue ground washed
+  with a little blue and gold light, so white never sits on white.
 
   Token NAMES are kept from the earlier directions so every screen re-skins at once:
   `mint` is now the gold, `teal` is the blue, `wine` is the red.
@@ -85,7 +87,7 @@
   --color-sky-600: #2a77b0;
   --color-sand-50: #faf5ea;
   --color-sand-600: #8a6a2c;
-  --font-sans: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-floor: #f4f6fa; /* sampled: warm off-white */
   --color-rule: #dde3ec; /* sampled: hairline */
   --color-navy-rule: #2c3b5e; /* derived: hairline on navy */
@@ -99,11 +101,11 @@
   --radius-tile: 16px;
   --radius-feature: 16px;
 
-  --shadow-card: 0 1px 2px rgb(20 33 61 / 0.05), 0 12px 32px -16px rgb(20 33 61 / 0.2);
+  --shadow-card: 0 1px 2px rgb(20 33 61 / 0.06), 0 10px 30px -16px rgb(20 33 61 / 0.28);
   --shadow-soft: 0 1px 2px rgb(20 33 61 / 0.06), 0 6px 18px -10px rgb(20 33 61 / 0.18);
   --shadow-raised: 0 2px 4px rgb(20 33 61 / 0.06), 0 20px 44px -20px rgb(20 33 61 / 0.3);
   --shadow-glow: 0 0 0 6px rgb(236 180 36 / 0.2);
-  --shadow-button: 0 10px 20px -10px rgb(20 33 61 / 0.6);
+  --shadow-button: 0 8px 18px -10px rgb(20 33 61 / 0.55);
   --shadow-pop: 0 4px 10px rgb(20 33 61 / 0.08), 0 24px 60px -18px rgb(20 33 61 / 0.4);
   --shadow-frame: 0 40px 90px -40px rgb(20 33 61 / 0.5);
 
@@ -195,69 +197,53 @@
     #14213d;
 }
 
-/* The light ground: white, with a little gold and blue light for the glass to catch. */
+/* The light ground: pale blue, washed with blue light from one corner and gold from the other. */
 .ground {
   background:
-    radial-gradient(70% 38% at 100% 0%, rgb(236 180 36 / 0.2) 0%, rgb(236 180 36 / 0) 70%),
-    radial-gradient(80% 44% at 0% 6%, rgb(61 99 166 / 0.2) 0%, rgb(61 99 166 / 0) 70%),
-    radial-gradient(70% 40% at 70% 100%, rgb(61 99 166 / 0.12) 0%, rgb(61 99 166 / 0) 70%),
-    #f4f6fa;
+    radial-gradient(60% 40% at 0% 0%, rgb(217 227 247 / 0.95) 0%, rgb(217 227 247 / 0) 70%),
+    radial-gradient(50% 34% at 100% 0%, rgb(250 234 196 / 0.85) 0%, rgb(250 234 196 / 0) 70%),
+    linear-gradient(180deg, #f5f7fb 0%, #eef2f8 100%);
 }
 
 /* Home: navy behind the status bar and masthead, the light ground below it. */
 .ground-home {
   background:
     linear-gradient(180deg, #14213d 0, #14213d 150px, rgb(20 33 61 / 0) 150px),
-    radial-gradient(80% 44% at 0% 40%, rgb(61 99 166 / 0.16) 0%, rgb(61 99 166 / 0) 70%),
-    radial-gradient(70% 40% at 80% 100%, rgb(236 180 36 / 0.16) 0%, rgb(236 180 36 / 0) 70%),
-    #f4f6fa;
+    radial-gradient(70% 40% at 100% 30%, rgb(250 234 196 / 0.6) 0%, rgb(250 234 196 / 0) 70%),
+    linear-gradient(180deg, #f2f5fa 0%, #eaeff7 100%);
 }
 
 /* The same ground for wide pages, held still while the content scrolls. */
 .ground-wide {
   background:
-    radial-gradient(46% 42% at 100% 0%, rgb(236 180 36 / 0.16) 0%, rgb(236 180 36 / 0) 70%),
-    radial-gradient(50% 50% at 18% 0%, rgb(61 99 166 / 0.16) 0%, rgb(61 99 166 / 0) 70%),
-    radial-gradient(50% 46% at 60% 100%, rgb(61 99 166 / 0.1) 0%, rgb(61 99 166 / 0) 70%),
-    #f4f6fa;
+    radial-gradient(44% 46% at 0% 0%, rgb(217 227 247 / 0.95) 0%, rgb(217 227 247 / 0) 70%),
+    radial-gradient(40% 40% at 100% 0%, rgb(250 234 196 / 0.75) 0%, rgb(250 234 196 / 0) 70%),
+    linear-gradient(180deg, #f5f7fb 0%, #edf1f7 100%);
   background-attachment: fixed;
 }
 
-/* Frosted glass. Light: cards, bars and sheets on the light ground. */
+/*
+  The card surface. The class names are kept from the glass look so every screen
+  changed at once; the surfaces are solid now, which reads more clearly and costs
+  nothing to draw.
+*/
 .glass {
-  background: rgb(255 255 255 / 0.72);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
-  backdrop-filter: blur(22px) saturate(170%);
-  border: 1px solid rgb(255 255 255 / 0.75);
-  box-shadow: var(--shadow-card), inset 0 1px 0 rgb(255 255 255 / 0.85);
+  background: #ffffff;
+  border: 1px solid rgb(20 33 61 / 0.06);
+  box-shadow: var(--shadow-card);
 }
 
-/* A little more solid, for bars that sit over moving content. */
+/* Bars over moving content: the same white, lifted a little more. */
 .glass-bar {
-  background: rgb(255 255 255 / 0.82);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgb(255 255 255 / 0.8);
-  box-shadow: var(--shadow-raised), inset 0 1px 0 rgb(255 255 255 / 0.9);
+  background: #ffffff;
+  border: 1px solid rgb(20 33 61 / 0.06);
+  box-shadow: 0 1px 2px rgb(20 33 61 / 0.06), 0 10px 30px -16px rgb(20 33 61 / 0.3);
 }
 
-/* Frosted glass on the navy surfaces. */
+/* A raised surface on navy. */
 .glass-dark {
-  background: rgb(255 255 255 / 0.08);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  backdrop-filter: blur(20px) saturate(150%);
-  border: 1px solid rgb(255 255 255 / 0.14);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass,
-  .glass-bar {
-    background: rgb(255 255 255 / 0.96);
-  }
-  .glass-dark {
-    background: rgb(52 70 107 / 0.6);
-  }
+  background: rgb(255 255 255 / 0.07);
+  border: 1px solid rgb(255 255 255 / 0.12);
 }
 
 .surface-rail {
@@ -266,7 +252,7 @@
 
 .btn-primary,
 .btn-navy {
-  background: linear-gradient(180deg, #1c2c50 0%, #14213d 100%);
+  background: #14213d;
 }
 
 .btn-primary:hover,
@@ -283,20 +269,22 @@
   );
 }
 
-/* Direction 3: display type. Serif, large, tight. Carries the hierarchy on its own. */
+/* Statements: the serif, at a regular weight. Carries the hierarchy on its own. */
 .serif {
-  font-weight: 500;
-  letter-spacing: -0.035em;
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.012em;
 }
 
 .nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Large figures and screen titles. */
+/* Large figures and screen titles, in the same serif. */
 .display {
-  letter-spacing: -0.025em;
-  font-weight: 650;
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 /* ---------- Motion ---------- */

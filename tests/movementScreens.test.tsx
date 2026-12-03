@@ -99,7 +99,7 @@ describe('patient: movement assessment', () => {
     expect(screen.getByText(/3 repetitions, each held for 2 seconds/)).toBeInTheDocument();
     // The comfortable view for a hook in front of a camera, and the movement shown as a drawing.
     expect(screen.getByText('Palm view')).toBeInTheDocument();
-    expect(screen.getByText(/An illustration drawn by the app/)).toBeInTheDocument();
+    expect(screen.getByText(/An illustration, shown as a mirror would show you/)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Hook fist: .*Illustration/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Watch a synthetic demonstration instead' })).toHaveAttribute('href', '/patient/movement/hook-fist/live?mode=replay');
   });
@@ -363,8 +363,8 @@ describe('when someone is finding the movement difficult', () => {
   });
 });
 
-describe('the demonstration', () => {
-  it('moves between its five sections and shows no result until one has been captured', async () => {
+describe('the walkthrough', () => {
+  it('moves between its five parts, with no notes or checklist on screen and no result until one is captured', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter>
@@ -373,27 +373,29 @@ describe('the demonstration', () => {
         </ToastProvider>
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { name: /Estimating finger-joint movement from an ordinary camera/ })).toBeInTheDocument();
-    expect(screen.getByText('Preflight')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Recovery after a fingertip nerve injury, followed at home.' })).toBeInTheDocument();
+    expect(screen.queryByText('Preflight')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /notes/i })).not.toBeInTheDocument();
+
+    await user.keyboard('2');
+    expect(screen.getByTitle('The patient app, as a fictional patient')).toHaveAttribute('src', '/patient');
+    expect(screen.getByText(/the wearable is simulated here/)).toBeInTheDocument();
 
     await user.keyboard('3');
-    expect(screen.getByRole('heading', { name: 'One assessment, start to finish.' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Begin the assessment' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'The camera follows the fingers.' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Live tracking' })).toHaveAttribute('aria-checked', 'true');
 
     await user.keyboard('b');
-    expect(screen.getByRole('button', { name: 'Run the synthetic replay' })).toBeInTheDocument();
-    expect(screen.getByText('Backup: synthetic replay')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Synthetic replay' })).toHaveAttribute('aria-pressed', 'true');
 
     await user.keyboard('4');
     expect(screen.getByRole('heading', { name: 'Nothing captured yet' })).toBeInTheDocument();
     expect(screen.getByText(/nothing here is pre-filled/)).toBeInTheDocument();
 
-    await user.keyboard('{ArrowRight}');
-    expect(screen.getByRole('heading', { name: /In the clinician record/ })).toBeInTheDocument();
-    expect(screen.getByText('No camera session yet: illustrative data only')).toBeInTheDocument();
-
-    await user.keyboard('n');
-    expect(screen.getByText(/two different things, shown side by side, never merged into a score/)).toBeInTheDocument();
+    await user.keyboard('{PageDown}');
+    expect(screen.getByRole('heading', { name: 'What needs attention comes first.' })).toBeInTheDocument();
+    expect(screen.getByTitle('The clinician portal')).toHaveAttribute('src', '/clinician');
+    expect(document.body.textContent).not.toMatch(/diagnos(e|tic)|validated|proven/i);
   });
 
   it('shows what was captured, and removes it on reset while keeping the illustrative history', async () => {
@@ -416,6 +418,6 @@ describe('the demonstration', () => {
     await user.keyboard('r');
     await user.click(screen.getByRole('button', { name: 'Reset' }));
     expect(demoStore.getState().assessmentSessions).toHaveLength(seeded);
-    expect(screen.getByRole('heading', { name: /Estimating finger-joint movement/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Recovery after a fingertip nerve injury/ })).toBeInTheDocument();
   });
 });

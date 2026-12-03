@@ -33,7 +33,7 @@ type Tone = 'dark' | 'light';
 
 const SOURCE_WORD: Record<AssessmentSession['source'], { tag: string; note: string }> = {
   camera: { tag: 'Camera', note: 'Tracked from this device’s camera.' },
-  'synthetic-replay': { tag: 'Synthetic replay', note: 'A drawn hand from the kinematic model, replayed through the same engine. Not a person, and not a measurement.' },
+  'synthetic-replay': { tag: 'Synthetic replay', note: 'Synthetic landmarks from the hand model, replayed through the same engine. Not a person, and not a measurement.' },
   seed: { tag: 'Illustrative', note: 'Illustrative example data written by the demonstration. Not a person, and not a measurement.' },
 };
 

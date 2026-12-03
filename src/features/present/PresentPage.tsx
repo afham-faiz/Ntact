@@ -1,184 +1,436 @@
 /**
- * The technical demonstration: five sections, one screen, built to be shared.
+ * /present: the five-minute walkthrough, one screen per part, in the look of the
+ * front door (large serif statements on a soft wash, a floating white bar, pill
+ * buttons, the porcelain hand).
  *
- *   1  What it measures      what a camera can and cannot estimate
- *   2  Live tracking         real landmarks and changing joint-angle estimates
- *   3  Movement assessment   one assessment from start to finish
- *   4  Results               what was just captured, with its quality and limits
- *   5  Clinician view        sessions over time, beside the sensory test
+ *   1  Ntact       what the software is, in one statement
+ *   2  The app     the real patient app in a phone, and how the sensation test runs with the wearable
+ *   3  Movement    live tracking, or one assessment that starts straight away
+ *   4  Results     what was just captured, and how to read it
+ *   5  Clinician   the real clinician portal
  *
- * Keys: 1 to 5 jump to a section, left and right step through them, F is full
- * screen, B switches between the camera and the labelled synthetic replay, N
- * shows the speaker's notes, R resets what was captured here.
+ * Keys: 1 to 5 jump to a part; the arrows and Page Up / Page Down (what a
+ * presenter's clicker sends) step through them; F is full screen; B swaps the
+ * camera for the labelled synthetic replay; R resets what was captured here.
  *
- * Nothing shown here is staged. Sections 2 and 3 run the same tracker and engine
- * as the patient app. When the camera cannot be used, the backup is a synthetic
- * sequence that is labelled as synthetic on screen and in what it saves.
- *
- * It looks like the rest of the app: frosted white cards on the softly lit ground,
- * navy ink, gold for the one thing to look at. The camera picture is the only dark surface.
+ * Nothing on screen is for the presenter only: no notes, no checklist (that is on
+ * /demo/controls). Sections 2 and 5 are the real app and portal, not copies, and
+ * section 3 runs the same tracker and engine as the patient app. When the camera
+ * cannot be used, the backup is a synthetic sequence, labelled as synthetic on
+ * screen and in what it saves.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowCounterClockwise, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowsOut, Check } from '@phosphor-icons/react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowsOut, ArrowLeft, ArrowRight, ArrowCounterClockwise, Notepad } from '@phosphor-icons/react';
-import { DEFINITIONS, recommendedView, resolveAssessment } from '../../assessment/definitions';
+import { DEFINITIONS } from '../../assessment/definitions';
 import { previousOf, sessionsOf } from '../../assessment/session';
 import type { AssessmentId, AssessmentSession } from '../../assessment/types';
-import { useActivePatient, useDemoState, useToday } from '../../app/hooks';
-import { Button, cx } from '../../components/ui';
+import { useActivePatient, useDemoState } from '../../app/hooks';
+import { Hand3D, type PoseStep } from '../../components/hand3d';
+import { BridgeMark } from '../../components/Wordmark';
+import { cx } from '../../components/ui';
 import { demoStore } from '../../demo/store';
-import type { Hand } from '../../domain/types';
-import { CHAIN } from '../../tracking/geometry';
-import { postureOf } from '../../tracking/handModel';
-import { AssessmentReviewPanel } from '../clinician/AssessmentPanel';
 import { AssessmentFlow } from '../movement/AssessmentFlow';
-import { ART_LIGHT } from '../movement/handArt';
-import { HandSvg, MovementGuide, posePoints } from '../movement/HandFigure';
 import { Runner } from '../movement/Runner';
 import { SessionReport } from '../movement/SessionReport';
 import { syntheticFreeTracking } from '../movement/syntheticDemo';
-import { ESTIMATE_NOTE, GRADE_WORD, VIEW_NAME } from '../movement/words';
-import { Preflight } from './Preflight';
+import { ESTIMATE_NOTE, GRADE_WORD } from '../movement/words';
+
+const INK = '#14213D';
+const SOFT = '#5A6479';
+const FAINT = '#8A93A6';
+const GOLD = '#ECB424';
+const HAIR = 'rgba(20, 33, 61, 0.1)';
+const BASE = import.meta.env.BASE_URL;
+
+/** The front door's wash, over a ground cool enough for white cards to stand on. */
+const GROUND: CSSProperties = {
+  background: [
+    'radial-gradient(55% 60% at 12% 0%, #D9E3F7 0%, rgba(217, 227, 247, 0) 70%)',
+    'radial-gradient(50% 55% at 92% 6%, #FAEAC4 0%, rgba(250, 234, 196, 0) 70%)',
+    'linear-gradient(180deg, #F6F8FC 0%, #EDF1F7 100%)',
+  ].join(', '),
+};
 
 const SECTIONS = [
-  { key: 'measures', title: 'What it measures' },
-  { key: 'tracking', title: 'Live tracking' },
-  { key: 'assessment', title: 'Movement assessment' },
+  { key: 'ntact', title: 'Ntact' },
+  { key: 'app', title: 'The app' },
+  { key: 'movement', title: 'Movement' },
   { key: 'results', title: 'Results' },
-  { key: 'clinician', title: 'Clinician view' },
+  { key: 'clinician', title: 'Clinician' },
 ] as const;
 
-/** What to say, section by section. The full script is in docs/DEMO_SCRIPT.md. */
-const NOTES: string[] = [
-  'Ntact has two halves. The wearable measures and assists touch. This is the other half: a camera estimating how the finger joints move. It runs entirely on the device. It estimates angles; it does not measure sensation, and it has not been validated against goniometry yet. That is what we would like to do with you.',
-  'These are live landmarks from the camera: 21 points, smoothed, with an angle estimate at each joint. Turn the hand side-on and the dials change from dotted, “depth-inferred”, to solid, “in view”: the software knows when a bend lies across the picture and when it is relying on the model’s depth. Cover a finger and it reads “not seen” rather than guessing.',
-  'A composite fist, start to finish. The drawing shows what to do. The engine waits for the start position, detects the fist, counts a hold only while tracking is usable, and records the repetition when the hand opens again. Let one go early to show a rejected attempt: it is counted separately and never averaged in.',
-  'This is what was just captured. Completion is kept apart from the estimates. Each joint carries how it was seen, and the capture quality is recorded with the session, so a clinician can tell a change in the hand from a change in the camera.',
-  'Over time, in the clinician record. The dashed line is illustrative example data and is marked as such; sessions from a camera are solid. A session taken from a different view is left off the line. Below it, the sensory test from the wearable on the same dates: two different things, shown side by side, never merged into a score.',
+const HERO_MOVES: readonly PoseStep[] = [
+  { pose: 'open', hold: 1.4 },
+  { pose: 'fist', hold: 1.1 },
+  { pose: 'open', hold: 1.2 },
+  { pose: 'hook', hold: 1.1 },
+  { pose: 'open', hold: 1.2 },
+  { pose: 'tabletop', hold: 1.1 },
 ];
 
-// ---------- Section 1 ----------
+// ---------- Pieces ----------
 
-/** An open hand with every landmark marked and the three joints of the index finger named. Drawn from the kinematic model. */
-function LandmarkDiagram() {
-  const points = useMemo(() => posePoints(postureOf('open', 'right'), { yaw: 0, pitch: 4 }), []);
-  const [mcp, pip, dip] = CHAIN.index;
-  const named = [
-    { index: dip, text: 'DIP' },
-    { index: pip, text: 'PIP' },
-    { index: mcp, text: 'MCP' },
-  ];
+function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <figure>
-      <HandSvg points={points} style={ART_LIGHT} highlight={['index']} label="An open hand with its 21 tracked landmarks marked, and the MCP, PIP and DIP joints of the index finger named">
-        {points.map((point, index) => (
-          <circle key={index} cx={point.x} cy={point.y} r="0.95" fill="#14213D" />
-        ))}
-        {named.map(({ index, text }) => (
-          // The names sit in a column clear of the hand, each joined to its joint by a rule.
-          <g key={text}>
-            <circle cx={points[index].x} cy={points[index].y} r="2.6" fill="none" stroke="#14213D" strokeWidth="0.7" />
-            <line x1={points[index].x - 2.6} y1={points[index].y} x2="12.5" y2={points[index].y} stroke="#14213D" strokeWidth="0.45" />
-            <text x="11.5" y={points[index].y + 1.5} textAnchor="end" fontSize="4.4" fontWeight="700" fill="#14213D">
-              {text}
-            </text>
-          </g>
-        ))}
-      </HandSvg>
-      <figcaption className="mt-1 text-center text-[12.5px] leading-5 text-ink-soft">21 landmarks per hand. A drawing from the app’s hand model, not a picture of a person.</figcaption>
-    </figure>
+    <p className="flex items-center gap-2 text-[14px] font-semibold" style={{ color: INK }}>
+      <span className="size-2 rounded-full" style={{ background: GOLD }} aria-hidden="true" />
+      {children}
+    </p>
   );
 }
 
-const PIPELINE = [
-  { title: 'Camera', line: 'On the device. No video is stored or sent.' },
-  { title: 'Landmarks', line: 'MediaPipe Hand Landmarker, 21 points per hand.' },
-  { title: 'Stabilise', line: 'Reject jumps, bridge gaps, One Euro filter.' },
-  { title: 'Geometry', line: 'Palm axes, then an angle at each joint.' },
-  { title: 'Quality', line: 'Framing, steadiness, view, hidden joints.' },
-  { title: 'Assessment', line: 'Start, target, hold, return.' },
-  { title: 'Record', line: 'Estimates, how each was seen, how it was captured.' },
-];
+function Title({ children, as: Tag = 'h2', className }: { children: ReactNode; as?: 'h1' | 'h2'; className?: string }) {
+  return <Tag className={cx('font-display font-normal leading-[1.1] tracking-[-0.012em]', className)} style={{ color: INK }}>{children}</Tag>;
+}
 
-const FACTS = [
-  {
-    title: 'What the camera sees',
-    body: '21 landmarks on the hand, in the picture and as a 3-D estimate, about thirty times a second. All of it is computed on the device.',
-  },
-  {
-    title: 'What is estimated',
-    body: 'Flexion at the MCP, PIP and DIP joints of each finger, the thumb’s two joints, how long a position is held, and how consistent repetitions are.',
-  },
-  {
-    title: 'What is not claimed',
-    body: 'These are estimates from one view. They have not been compared with goniometry, they are not diagnostic, and no figure here says how recovery is going.',
-  },
-];
+const pill = 'inline-flex h-10 items-center gap-2 rounded-full px-4 text-[14px] font-semibold transition-colors';
 
-function MeasuresSection() {
+/** Which of `pages` a framed page is showing: the longest whose path it is on. */
+function pageOf(pages: readonly { id: string }[], path: string): string | null {
+  const bare = (id: string) => id.split('?')[0].replace(/\/$/, '');
+  const here = bare(path);
+  const matches = pages.filter((page) => here === bare(page.id) || here.startsWith(`${bare(page.id)}/`));
+  return matches.sort((a, b) => bare(b.id).length - bare(a.id).length)[0]?.id ?? null;
+}
+
+/** A row of pills, one of them chosen. */
+function Choices<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { id: T; title: string }[]; value: T | null; onChange(id: T): void }) {
   return (
-    <div className="quiet-scroll h-full overflow-y-auto">
-      <div className="@container mx-auto max-w-[1160px] pb-4">
-        <div className="grid items-start gap-x-12 gap-y-6 @4xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div>
-            <h1 className="display max-w-[20ch] text-[clamp(30px,4.4cqw,52px)] leading-[1.04] text-ink">Estimating finger-joint movement from an ordinary camera.</h1>
-            <p className="mt-4 max-w-[62ch] text-[clamp(15px,1.45cqw,18px)] leading-[1.55] text-ink-soft">
-              The wearable measures and assists touch. This is the other half of Ntact: software that follows the joints of the
-              fingers through a set movement and records how far they appear to bend, so that change can be seen over weeks. It
-              complements the sensory test. It does not replace it, and it does not measure sensation.
-            </p>
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-full bg-white p-1 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-18px_rgba(20,33,61,0.3)]">
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          role="radio"
+          aria-checked={value === option.id}
+          onClick={() => onChange(option.id)}
+          className={cx('h-9 rounded-full px-4 text-[14px] font-semibold transition-colors', value === option.id ? 'bg-[#14213D] text-white' : 'text-[#14213D] hover:bg-[#F1F4F8]')}
+        >
+          {option.title}
+        </button>
+      ))}
+    </div>
+  );
+}
 
-            <dl className="mt-6 grid gap-3 @2xl:grid-cols-3">
-              {FACTS.map((fact) => (
-                <div key={fact.title} className="glass rounded-[22px] px-5 py-4">
-                  <dt className="text-[15.5px] font-bold leading-6 text-ink">{fact.title}</dt>
-                  <dd className="mt-1 text-[14px] leading-[21px] text-ink-soft">{fact.body}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-          <div className="glass mx-auto w-full max-w-[340px] rounded-[26px] px-4 pb-4 pt-2">
-            <LandmarkDiagram />
-          </div>
+/**
+ * A page of the app itself, framed. Same origin, so it shares the prototype's
+ * store and stays in step with what is captured here. Moving between its pages
+ * goes through its own router, so it changes screen as the app does, without a reload.
+ */
+function useFramedApp(initial: string) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [src] = useState(initial);
+  const [path, setPath] = useState(initial);
+  const go = useCallback((to: string) => {
+    const win = ref.current?.contentWindow;
+    try {
+      if (!win) throw new Error('not loaded');
+      win.history.pushState({}, '', to);
+      win.dispatchEvent(new PopStateEvent('popstate'));
+    } catch {
+      if (ref.current) ref.current.src = to;
+    }
+    setPath(to);
+  }, []);
+  // The person presenting may tap around inside it; the pills follow.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      try {
+        const location = ref.current?.contentWindow?.location;
+        if (location && location.pathname !== 'blank') setPath(location.pathname + location.search);
+      } catch {
+        /* Not readable yet. */
+      }
+    }, 600);
+    return () => window.clearInterval(timer);
+  }, []);
+  return { ref, src, path, go };
+}
+
+/** Keys pressed inside a framed page still step the walkthrough when they are a clicker's. */
+function forwardClicker(frame: HTMLIFrameElement | null) {
+  const doc = frame?.contentDocument;
+  if (!doc) return;
+  doc.addEventListener('keydown', (event) => {
+    if (event.key === 'PageDown' || event.key === 'PageUp') {
+      event.preventDefault();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: event.key }));
+    }
+  });
+}
+
+// ---------- 1  Ntact ----------
+
+const PARTS: [string, string][] = [
+  ['Touch Assist', 'A sleeve senses pressure at the fingertip; a band turns it into vibration at the wrist.'],
+  ['Sensation test', 'A gentle buzz that grows until it is felt. The level goes to the clinician, never to the screen.'],
+  ['Movement', 'The camera estimates how far each finger joint bends, and coaches each position.'],
+  ['One view for the clinician', 'A worklist ordered by what needs review, with the reasons in plain words.'],
+];
+
+function IntroSection() {
+  return (
+    <div className="mx-auto grid h-full max-w-[1320px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 px-8">
+      <div className="hero-in flex flex-col justify-center pb-8 pt-24">
+        <Eyebrow>Research prototype</Eyebrow>
+        <Title as="h1" className="mt-5 max-w-[17ch] text-[clamp(40px,4.2vw,60px)] !leading-[1.06]">
+          Recovery after a fingertip nerve injury, followed at home.
+        </Title>
+        <p className="mt-5 max-w-[48ch] text-[17px] leading-[28px]" style={{ color: SOFT }}>
+          A fingertip wearable and an app. Three short things at home, each doing one job, and one view for the clinician looking
+          after you.
+        </p>
+        <ol className="mt-8 max-w-[560px] border-t" style={{ borderColor: HAIR }}>
+          {PARTS.map(([title, line], index) => (
+            <li key={title} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 border-b py-3.5" style={{ borderColor: HAIR }}>
+              <span className="nums pt-px text-[13px] font-semibold" style={{ color: FAINT }}>0{index + 1}</span>
+              <span>
+                <span className="block text-[15.5px] font-semibold leading-6" style={{ color: INK }}>{title}</span>
+                <span className="block text-[14.5px] leading-[22px]" style={{ color: SOFT }}>{line}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-5 max-w-[560px] text-[12.5px] leading-5" style={{ color: FAINT }}>
+          Research prototype, not a medical device. Fictional patients. {ESTIMATE_NOTE}
+        </p>
+      </div>
+      <div className="relative min-h-0">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-[44%] aspect-square w-[min(620px,100%)] -translate-x-1/2 rounded-full"
+          style={{ background: 'radial-gradient(circle at 50% 18%, #DCE5F3 0%, #C9D5E9 55%, #B9C8E1 100%)', boxShadow: '0 0 0 50px rgba(201,213,233,0.28), 0 0 0 120px rgba(201,213,233,0.14)' }}
+        />
+        <Hand3D
+          className="absolute inset-x-0 bottom-0 top-[76px]"
+          sequence={HERO_MOVES}
+          frame="arm"
+          sway
+          follow
+          label="A hand opening, closing into a fist, opening, bending into a hook and a tabletop, the index finger in gold"
+        />
+        <div className="absolute right-0 top-[150px] w-[188px] rounded-[14px] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-14px_rgba(20,33,61,0.28)]">
+          <p className="text-[12px] font-semibold leading-4" style={{ color: FAINT }}>Index finger, middle joint</p>
+          <p className="nums mt-0.5 font-display text-[34px] leading-[40px]" style={{ color: INK }}>88°</p>
+          <p className="text-[12px]" style={{ color: FAINT }}>Camera estimate, illustrative</p>
         </div>
+      </div>
+    </div>
+  );
+}
 
-        <section className="glass mt-4 rounded-[24px] px-6 py-5" aria-label="How each estimate is labelled">
-          <h2 className="text-[17px] font-bold leading-6 text-ink">Every estimate says how the joint was seen</h2>
-          <dl className="mt-3 grid gap-x-8 gap-y-4 @2xl:grid-cols-3">
-            {(['direct', 'inferred', 'unavailable'] as const).map((grade) => (
-              <div key={grade} className="flex gap-3">
-                <svg viewBox="0 0 44 26" className="mt-1 h-[26px] w-11 shrink-0" aria-hidden="true">
-                  <path d="M4 22 A18 18 0 0 1 40 22" fill="none" stroke="#DDE3EC" strokeWidth="3" strokeLinecap="round" />
-                  {grade !== 'unavailable' ? <path d="M4 22 A18 18 0 0 1 31 6.5" fill="none" stroke="#14213D" strokeWidth="3" strokeLinecap="round" strokeDasharray={grade === 'inferred' ? '1 5' : undefined} /> : null}
-                  {grade !== 'unavailable' ? <circle cx="31" cy="6.5" r="3.4" fill="#ECB424" stroke="#14213D" strokeWidth="1.1" /> : null}
-                </svg>
-                <div>
-                  <dt className="text-[15px] font-bold leading-6 text-ink">{GRADE_WORD[grade].tag}</dt>
-                  <dd className="text-[14px] leading-[21px] text-ink-soft">{GRADE_WORD[grade].meaning}</dd>
-                </div>
-              </div>
-            ))}
-          </dl>
-        </section>
+// ---------- 2  The app ----------
 
-        <section className="glass mt-4 rounded-[24px] px-6 py-5" aria-label="How a camera frame becomes a recorded estimate">
-          <h2 className="text-[17px] font-bold leading-6 text-ink">From a camera frame to a recorded estimate</h2>
-          <ol className="mt-4 grid gap-x-4 gap-y-4 @2xl:grid-cols-4 @5xl:grid-cols-7">
-            {PIPELINE.map((step, index) => (
-              <li key={step.title}>
-                <span className="nums grid size-7 place-items-center rounded-full bg-teal-50 text-[13px] font-bold text-teal-600">{index + 1}</span>
-                <span className="mt-2 block text-[15px] font-bold leading-5 text-ink">{step.title}</span>
-                <span className="mt-0.5 block text-[13px] leading-[19px] text-ink-soft">{step.line}</span>
+const APP_PAGES = [
+  { id: `${BASE}patient`, title: 'Today' },
+  { id: `${BASE}patient/test`, title: 'Sensation test' },
+  { id: `${BASE}patient/movement`, title: 'Physio' },
+  { id: `${BASE}patient/check-in`, title: 'Check-in' },
+  { id: `${BASE}patient/progress`, title: 'Recovery' },
+] as const;
+
+const TEST_STEPS = [
+  'The fingertip rests on the small disc of the sleeve.',
+  'After a quiet moment it buzzes, very gently at first, a little stronger every few seconds.',
+  'Tap I Feel It as soon as the buzz is felt.',
+  'The level felt is recorded for the clinician. The screen never shows it, so it cannot lead the answer.',
+];
+
+function AppSection() {
+  const app = useFramedApp(APP_PAGES[0].id);
+  const chosen = pageOf(APP_PAGES, app.path);
+  return (
+    <div className="mx-auto flex h-full max-w-[1320px] items-center justify-center gap-[clamp(40px,6vw,96px)] px-8 pb-6 pt-24">
+      <div className="relative shrink-0 rounded-[48px] bg-[#0C1528] p-[10px] shadow-[0_40px_80px_-36px_rgba(20,33,61,0.55)]" style={{ height: 'min(780px, calc(100dvh - 128px))', width: 395 }}>
+        <iframe
+          ref={app.ref}
+          src={app.src}
+          title="The patient app, as a fictional patient"
+          allow="camera; fullscreen"
+          onLoad={() => forwardClicker(app.ref.current)}
+          className="block size-full rounded-[38px] bg-white"
+        />
+      </div>
+      <div className="hero-in min-w-0 max-w-[520px]">
+        <Eyebrow>The app</Eyebrow>
+        <Title className="mt-4 text-[clamp(34px,3.4vw,48px)]">A few minutes a day, at home.</Title>
+        <p className="mt-4 text-[16.5px] leading-[27px]" style={{ color: SOFT }}>
+          This is the patient app itself, as a fictional patient. Each day: the sensation test, the hand movements and a few
+          questions. Each result means one thing.
+        </p>
+        <div className="mt-6">
+          <Choices label="Show in the phone" options={APP_PAGES} value={chosen} onChange={app.go} />
+        </div>
+        <section className="mt-6 rounded-[20px] bg-white px-6 py-5 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-18px_rgba(20,33,61,0.28)]" aria-label="How the sensation test runs">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em]" style={{ color: FAINT }}>The sensation test, with the wearable</p>
+          <ol className="mt-3 space-y-2.5">
+            {TEST_STEPS.map((step, index) => (
+              <li key={step} className="grid grid-cols-[24px_minmax(0,1fr)] gap-x-2 text-[15px] leading-[23px]" style={{ color: INK }}>
+                <span className="nums font-semibold" style={{ color: FAINT }}>{index + 1}</span>
+                {step}
               </li>
             ))}
           </ol>
+          <p className="mt-4 flex items-center gap-2 border-t pt-3 text-[13px] leading-5" style={{ borderColor: HAIR, color: SOFT }}>
+            <span className="size-1.5 shrink-0 rounded-full" style={{ background: GOLD }} aria-hidden="true" />
+            Demonstration: the wearable is simulated here, so the test can be shown without it.
+          </p>
         </section>
+      </div>
+    </div>
+  );
+}
 
-        <Preflight className="mt-4" />
-        <p className="mt-5 max-w-[90ch] text-[13px] leading-5 text-ink-soft">
-          Research prototype. Not a medical device. Every person in the app is fictional and the history shown for them is
-          illustrative. {ESTIMATE_NOTE}
+// ---------- 3  Movement ----------
+
+type Mode = 'live' | AssessmentId;
+const MODES: { id: Mode; title: string }[] = [
+  { id: 'live', title: 'Live tracking' },
+  { id: 'composite-fist', title: DEFINITIONS['composite-fist'].title },
+  { id: 'hook-fist', title: DEFINITIONS['hook-fist'].title },
+  { id: 'tabletop', title: DEFINITIONS.tabletop.title },
+];
+
+function MovementSection({ backup, round, onUseBackup, onDone }: { backup: boolean; round: number; onUseBackup(): void; onDone(): void }) {
+  const patient = useActivePatient();
+  const [mode, setMode] = useState<Mode>('live');
+  const freeRecording = useMemo(() => (backup ? syntheticFreeTracking(patient.hand) : null), [backup, patient.hand]);
+  return (
+    <div className="mx-auto flex h-full max-w-[1320px] flex-col px-8 pb-6 pt-[92px]">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-4">
+        <div>
+          <Eyebrow>Movement</Eyebrow>
+          <Title className="mt-2 text-[clamp(28px,2.6vw,38px)]">The camera follows the fingers.</Title>
+        </div>
+        <Choices<Mode> label="What to show" options={MODES} value={mode} onChange={(id) => setMode(id)} />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col">
+        {mode === 'live' ? (
+          <Runner
+            key={`live-${round}-${backup ? 'replay' : 'camera'}`}
+            setup={null}
+            hand={patient.hand}
+            title="Live tracking"
+            recording={freeRecording}
+            audience="clinical"
+            autoStart
+            allowDebug
+            onFinished={() => undefined}
+            onUseBackup={backup ? undefined : onUseBackup}
+          />
+        ) : (
+          <AssessmentFlow
+            key={`${mode}-${round}-${backup ? 'replay' : 'camera'}`}
+            patient={patient}
+            assessmentId={mode}
+            audience="clinical"
+            replay={backup}
+            allowDebug
+            autoStart
+            detectHand
+            onExit={onDone}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- 4  Results ----------
+
+function GradeMark({ grade }: { grade: 'direct' | 'inferred' | 'unavailable' }) {
+  return (
+    <svg viewBox="0 0 44 26" className="mt-0.5 h-[22px] w-10 shrink-0" aria-hidden="true">
+      <path d="M4 22 A18 18 0 0 1 40 22" fill="none" stroke="#DDE3EC" strokeWidth="3" strokeLinecap="round" />
+      {grade !== 'unavailable' ? <path d="M4 22 A18 18 0 0 1 31 6.5" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" strokeDasharray={grade === 'inferred' ? '1 5' : undefined} /> : null}
+      {grade !== 'unavailable' ? <circle cx="31" cy="6.5" r="3.4" fill={GOLD} stroke={INK} strokeWidth="1.1" /> : null}
+    </svg>
+  );
+}
+
+function ResultsSection({ latest, previous, onRun }: { latest: AssessmentSession | null; previous: AssessmentSession | null; onRun(): void }) {
+  return (
+    <div className="mx-auto grid h-full max-w-[1320px] grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-[clamp(32px,5vw,80px)] px-8 pb-6 pt-[100px]">
+      <div className="hero-in min-h-0">
+        <Eyebrow>Results</Eyebrow>
+        <Title as="h1" className="mt-4 text-[clamp(32px,3vw,44px)]">{latest ? `${DEFINITIONS[latest.assessmentId].title}: what was captured` : 'Nothing captured yet'}</Title>
+        <p className="mt-4 text-[16px] leading-[26px]" style={{ color: SOFT }}>
+          Completion is kept apart from the estimates. Each joint says how it was seen, and the quality of the capture is saved with
+          the session, so a change in the camera is not mistaken for a change in the hand.
         </p>
+        <dl className="mt-6 space-y-3.5 border-t pt-5" style={{ borderColor: HAIR }}>
+          {(['direct', 'inferred', 'unavailable'] as const).map((grade) => (
+            <div key={grade} className="flex gap-3">
+              <GradeMark grade={grade} />
+              <div>
+                <dt className="text-[14.5px] font-semibold leading-5" style={{ color: INK }}>{GRADE_WORD[grade].tag}</dt>
+                <dd className="text-[13.5px] leading-5" style={{ color: SOFT }}>{GRADE_WORD[grade].meaning}</dd>
+              </div>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className="quiet-scroll min-h-0 overflow-y-auto pb-4 pr-1">
+        {latest ? (
+          <SessionReport session={latest} previous={previous} tone="light" audience="clinical" />
+        ) : (
+          <div className="grid h-full place-items-center">
+            <div className="max-w-[420px] rounded-[24px] bg-white px-8 py-8 text-center shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-18px_rgba(20,33,61,0.28)]">
+              <p className="font-display text-[26px] leading-[1.2]" style={{ color: INK }}>Run an assessment first.</p>
+              <p className="mt-3 text-[15px] leading-[23px]" style={{ color: SOFT }}>
+                A result is shown here only once one has actually been captured: nothing here is pre-filled.
+              </p>
+              <button type="button" onClick={onRun} className={cx(pill, 'mt-6 bg-[#14213D] text-white hover:bg-[#0C1528]')}>
+                Go to movement <ArrowRight size={15} weight="bold" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- 5  Clinician ----------
+
+function ClinicianSection({ patientId }: { patientId: string }) {
+  const pages = useMemo(
+    () => [
+      { id: `${BASE}clinician`, title: 'Worklist' },
+      { id: `${BASE}clinician/patients/${patientId}?tab=movement`, title: 'Patient record' },
+      { id: `${BASE}clinician/reviews`, title: 'Reviews' },
+      { id: `${BASE}clinician/rules`, title: 'Rules' },
+    ],
+    [patientId],
+  );
+  const portal = useFramedApp(pages[0].id);
+  const chosen = pageOf(pages, portal.path);
+  return (
+    <div className="mx-auto flex h-full max-w-[1320px] flex-col px-8 pb-6 pt-[92px]">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-4">
+        <div>
+          <Eyebrow>For clinicians</Eyebrow>
+          <Title className="mt-2 text-[clamp(28px,2.6vw,38px)]">What needs attention comes first.</Title>
+        </div>
+        <div className="flex items-center gap-3">
+          <Choices label="Show in the portal" options={pages} value={chosen} onChange={portal.go} />
+          <Link to="/clinician" className={cx(pill, 'bg-white text-[#14213D] shadow-[inset_0_0_0_1px_rgba(20,33,61,0.22)] hover:shadow-[inset_0_0_0_1px_rgba(20,33,61,0.5)]')}>
+            Open the portal <ArrowSquareOut size={15} weight="bold" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[18px] bg-white shadow-[0_0_0_1px_rgba(20,33,61,0.08),0_40px_80px_-40px_rgba(20,33,61,0.45)]">
+        <div className="flex shrink-0 items-center gap-1.5 border-b px-4 py-2.5" style={{ borderColor: HAIR }} aria-hidden="true">
+          <span className="size-2.5 rounded-full bg-[#14213D]/15" />
+          <span className="size-2.5 rounded-full bg-[#14213D]/15" />
+          <span className="size-2.5 rounded-full bg-[#14213D]/15" />
+          <span className="ml-3 flex h-6 flex-1 items-center rounded-full bg-[#F1F4F8] px-3 text-[12px]" style={{ color: FAINT }}>
+            Clinician portal
+          </span>
+        </div>
+        <iframe ref={portal.ref} src={portal.src} title="The clinician portal" onLoad={() => forwardClicker(portal.ref.current)} className="block min-h-0 w-full flex-1 bg-white" />
       </div>
     </div>
   );
@@ -186,38 +438,27 @@ function MeasuresSection() {
 
 // ---------- The page ----------
 
-const CORE: AssessmentId[] = ['composite-fist', 'hook-fist', 'tabletop'];
-
-const barButton = 'glass grid size-11 place-items-center rounded-full text-ink hover:bg-white';
+const tool = 'grid size-10 place-items-center rounded-full text-[#14213D] transition-colors hover:bg-[#F1F4F8] disabled:opacity-30 disabled:hover:bg-transparent';
 
 export function PresentPage() {
   const patient = useActivePatient();
   const state = useDemoState();
-  const today = useToday();
   const root = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState(0);
   const [backup, setBackup] = useState(false);
-  const [notes, setNotes] = useState(false);
-  const [hand, setHand] = useState<Hand>(patient.hand);
-  const [assessmentId, setAssessmentId] = useState<AssessmentId>('composite-fist');
-  /** Bumped to remount a live section: after a reset, or when the camera is swapped for the replay. */
+  /** Bumped to start a live section again: after a reset, or when the camera is swapped for the replay. */
   const [round, setRound] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [running, setRunning] = useState(false);
 
-  const subject = useMemo(() => ({ ...patient, hand }), [patient, hand]);
-  const captured = useMemo(
-    () => sessionsOf(state.assessmentSessions ?? [], patient.id).filter((session) => session.source !== 'seed'),
-    [state.assessmentSessions, patient.id],
-  );
-  const latest: AssessmentSession | null = captured.length > 0 ? captured[captured.length - 1] : null;
-  const freeRecording = useMemo(() => (backup ? syntheticFreeTracking(hand) : null), [backup, hand]);
-  const options = useMemo(() => CORE.map((id) => ({ id, setup: resolveAssessment(id, patient.finger) })), [patient.finger]);
-
-  const go = useCallback((index: number) => {
-    setSection(Math.min(SECTIONS.length - 1, Math.max(0, index)));
-    setRunning(false);
+  useEffect(() => {
+    document.title = 'Ntact walkthrough';
   }, []);
+
+  const captured = useMemo(() => sessionsOf(state.assessmentSessions ?? [], patient.id).filter((session) => session.source !== 'seed'), [state.assessmentSessions, patient.id]);
+  const latest: AssessmentSession | null = captured.length > 0 ? captured[captured.length - 1] : null;
+
+  const go = useCallback((index: number) => setSection(Math.min(SECTIONS.length - 1, Math.max(0, index))), []);
+  const step = useCallback((by: number) => setSection((value) => Math.min(SECTIONS.length - 1, Math.max(0, value + by))), []);
 
   const fullScreen = useCallback(() => {
     const element = root.current;
@@ -228,14 +469,12 @@ export function PresentPage() {
 
   const toggleBackup = useCallback(() => {
     setBackup((value) => !value);
-    setRunning(false);
     setRound((value) => value + 1);
   }, []);
 
   const reset = useCallback(() => {
     demoStore.clearCapturedAssessments(patient.id);
     setConfirmReset(false);
-    setRunning(false);
     setRound((value) => value + 1);
     setSection(0);
   }, [patient.id]);
@@ -247,10 +486,9 @@ export function PresentPage() {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const key = event.key.toLowerCase();
       if (key >= '1' && key <= '5') go(Number(key) - 1);
-      else if (key === 'arrowright' || key === 'pagedown') setSection((value) => Math.min(SECTIONS.length - 1, value + 1));
-      else if (key === 'arrowleft' || key === 'pageup') setSection((value) => Math.max(0, value - 1));
+      else if (key === 'arrowright' || key === 'pagedown') step(1);
+      else if (key === 'arrowleft' || key === 'pageup') step(-1);
       else if (key === 'f') fullScreen();
-      else if (key === 'n') setNotes((value) => !value);
       else if (key === 'b') toggleBackup();
       else if (key === 'r') setConfirmReset(true);
       else if (key === 'escape') setConfirmReset(false);
@@ -259,210 +497,87 @@ export function PresentPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [fullScreen, go, toggleBackup]);
+  }, [fullScreen, go, step, toggleBackup]);
 
   return (
-    <div ref={root} className="ground-wide flex h-dvh flex-col overflow-hidden text-ink">
-      {/* Section bar */}
-      <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 px-4 pt-3 lg:px-8">
-        <Link to="/demo" className="text-[19px] font-bold tracking-[-0.03em] text-ink" aria-label="Ntact: back to the front door">
-          Ntact
-        </Link>
-        <nav aria-label="Sections of the demonstration" className="no-scrollbar order-3 w-full overflow-x-auto lg:order-none lg:w-auto lg:flex-1">
-          <ol className="glass flex w-fit gap-1 rounded-full p-1">
+    <div ref={root} className="relative h-dvh overflow-hidden font-body antialiased" style={{ ...GROUND, color: INK }}>
+      {/* The bar: the parts, the source, and a quiet line for how far through. */}
+      <div className="absolute inset-x-0 top-4 z-40 px-6">
+        <nav className="relative mx-auto flex h-14 max-w-[1320px] items-center gap-4 rounded-[14px] bg-white pl-5 pr-2 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-16px_rgba(20,33,61,0.3)]" aria-label="Walkthrough">
+          <Link to="/demo" className="flex shrink-0 items-center gap-2 text-[17px] font-bold tracking-[-0.02em]" aria-label="Ntact: back to the front door">
+            <BridgeMark />
+            Ntact
+          </Link>
+          <ol className="mx-auto flex items-center gap-0.5">
             {SECTIONS.map((item, index) => (
               <li key={item.key}>
                 <button
                   type="button"
                   onClick={() => go(index)}
                   aria-current={section === index ? 'step' : undefined}
-                  className={cx(
-                    'flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[14.5px] font-bold transition-colors duration-150',
-                    section === index ? 'bg-ink text-white shadow-button' : 'text-ink-soft hover:bg-white hover:text-ink',
-                  )}
+                  className={cx('flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[14px] font-semibold transition-colors', section === index ? 'bg-[#14213D] text-white' : 'hover:bg-[#F1F4F8]')}
                 >
-                  <span className={cx('nums text-[13px]', section === index ? 'text-mint' : 'text-teal-600')}>{index + 1}</span>
+                  <span className={cx('nums text-[12px]', section === index ? 'text-[#ECB424]' : 'text-[#8A93A6]')}>{index + 1}</span>
                   {item.title}
                 </button>
               </li>
             ))}
           </ol>
-        </nav>
-        <div className="ml-auto flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={toggleBackup}
-            aria-pressed={backup}
-            title="Switch between the camera and the labelled synthetic replay (B)"
-            className={cx('min-h-11 rounded-full px-4 text-[13px] font-bold', backup ? 'bg-mint text-ink shadow-soft' : 'glass text-ink-soft hover:bg-white')}
-          >
-            {backup ? 'Backup: synthetic replay' : 'Source: camera'}
-          </button>
-          <button type="button" onClick={() => setNotes((value) => !value)} aria-pressed={notes} aria-label="Speaker’s notes (N)" title="Speaker’s notes (N)" className={cx(barButton, notes && '!bg-ink !text-mint')}>
-            <Notepad size={19} aria-hidden="true" />
-          </button>
-          <button type="button" onClick={() => setConfirmReset(true)} aria-label="Reset the demonstration (R)" title="Reset the demonstration (R)" className={barButton}>
-            <ArrowCounterClockwise size={19} aria-hidden="true" />
-          </button>
-          <button type="button" onClick={fullScreen} aria-label="Full screen (F)" title="Full screen (F)" className={barButton}>
-            <ArrowsOut size={19} aria-hidden="true" />
-          </button>
-        </div>
-      </header>
-
-      {confirmReset ? (
-        <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[18px] bg-amber-100 px-5 py-3 text-amber-700 shadow-soft lg:mx-8" role="alertdialog" aria-label="Reset the demonstration">
-          <p className="text-[14px] font-semibold leading-5">
-            Remove the {captured.length} {captured.length === 1 ? 'session' : 'sessions'} captured here for {patient.firstName} and go back to the first section? The illustrative
-            history stays.
-          </p>
-          <span className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setConfirmReset(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" onClick={reset}>
-              Reset
-            </Button>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              onClick={toggleBackup}
+              aria-pressed={backup}
+              title="Switch between the camera and the labelled synthetic replay (B)"
+              className={cx('mr-1 flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors', backup ? 'bg-[#FCF1D2]' : 'hover:bg-[#F1F4F8]')}
+            >
+              <span className={cx('size-1.5 rounded-full', backup ? 'bg-[#ECB424]' : 'bg-[#2F8F5B]')} aria-hidden="true" />
+              {backup ? 'Synthetic replay' : 'Camera'}
+            </button>
+            <button type="button" onClick={() => setConfirmReset(true)} aria-label="Reset the walkthrough (R)" title="Reset the walkthrough (R)" className={tool}>
+              <ArrowCounterClockwise size={18} aria-hidden="true" />
+            </button>
+            <button type="button" onClick={fullScreen} aria-label="Full screen (F)" title="Full screen (F)" className={tool}>
+              <ArrowsOut size={18} aria-hidden="true" />
+            </button>
+            <span className="mx-1.5 h-6 w-px" style={{ background: HAIR }} aria-hidden="true" />
+            <button type="button" onClick={() => step(-1)} disabled={section === 0} aria-label="Previous part" className={tool}>
+              <ArrowLeft size={17} weight="bold" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => step(1)} disabled={section === SECTIONS.length - 1} aria-label="Next part" className={tool}>
+              <ArrowRight size={17} weight="bold" aria-hidden="true" />
+            </button>
+          </div>
+          <span aria-hidden="true" className="absolute inset-x-5 bottom-0 h-[2px] overflow-hidden rounded-full" style={{ background: 'rgba(20,33,61,0.05)' }}>
+            <span className="block h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${((section + 1) / SECTIONS.length) * 100}%`, background: GOLD }} />
           </span>
-        </div>
-      ) : null}
+        </nav>
 
-      {/* Stage */}
-      <main className="flex min-h-0 flex-1 flex-col px-4 pb-3 pt-4 lg:px-8" aria-label={SECTIONS[section].title}>
-        {section === 0 ? <MeasuresSection /> : null}
-
-        {section === 1 ? (
-          <Runner
-            key={`free-${round}-${backup ? 'replay' : 'camera'}-${hand}`}
-            setup={null}
-            hand={hand}
-            title="Live digit tracking"
-            recording={freeRecording}
-            audience="clinical"
-            autoStart
-            allowDebug
-            onFinished={() => undefined}
-            onUseBackup={backup ? undefined : () => setBackup(true)}
-          />
-        ) : null}
-
-        {section === 2 ? (
-          running ? (
-            <AssessmentFlow
-              key={`run-${round}-${assessmentId}-${hand}-${backup ? 'replay' : 'camera'}`}
-              patient={subject}
-              assessmentId={assessmentId}
-              audience="clinical"
-              replay={backup}
-              allowDebug
-              onExit={() => setRunning(false)}
-            />
-          ) : (
-            <div className="quiet-scroll h-full overflow-y-auto">
-              <div className="mx-auto flex min-h-full max-w-[980px] flex-col justify-center pb-4">
-                <h1 className="display text-[clamp(28px,3.8vw,44px)] leading-[1.08]">One assessment, start to finish.</h1>
-                <p className="mt-3 max-w-[64ch] text-[16px] leading-[1.55] text-ink-soft">
-                  The engine waits for the start position, detects the target position, counts the hold only while tracking is
-                  usable, and records the repetition when the hand returns. Anything that falls short is counted separately and
-                  kept out of the figures.
-                </p>
-                <div className="mt-6 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Assessment">
-                  {options.map(({ id, setup }) => {
-                    const definition = DEFINITIONS[id];
-                    const selected = id === assessmentId;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setAssessmentId(id)}
-                        className={cx(
-                          'rounded-[24px] px-4 pb-4 pt-3 text-left transition-shadow duration-150',
-                          selected ? 'bg-white shadow-[0_0_0_2px_var(--color-ink),var(--shadow-raised)]' : 'glass hover:bg-white',
-                        )}
-                      >
-                        <MovementGuide setup={setup} hand={hand} caption={false} className="mx-auto w-[150px]" />
-                        <span className="mt-1 block text-[17px] font-bold leading-6">{definition.title}</span>
-                        <span className="mt-0.5 block text-[13.5px] leading-5 text-ink-soft">{definition.clinical}</span>
-                        <span className="mt-2.5 inline-block rounded-full bg-teal-50 px-2.5 py-1 text-[12px] font-bold leading-4 text-teal-600">{VIEW_NAME[recommendedView(definition, setup.focus, 'laptop')]}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-                  <div className="flex items-center gap-2.5 text-[14px] text-ink-soft">
-                    Hand
-                    <div className="glass flex rounded-full p-1" role="radiogroup" aria-label="Which hand">
-                      {(['left', 'right'] as Hand[]).map((option) => (
-                        <button key={option} type="button" role="radio" aria-checked={hand === option} onClick={() => setHand(option)} className={cx('min-h-10 rounded-full px-4 text-[14px] font-bold capitalize', hand === option ? 'bg-ink text-white shadow-button' : 'text-ink-soft')}>
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <p className="text-[13.5px] leading-5 text-ink-soft">
-                    {backup ? 'Backup mode: a labelled synthetic sequence will be replayed through the same engine.' : `Uses this computer’s camera. Saved to the fictional patient ${patient.name}.`}
-                  </p>
-                </div>
-                <div className="mt-6">
-                  <Button variant="primary" size="xl" onClick={() => setRunning(true)}>
-                    {backup ? 'Run the synthetic replay' : 'Begin the assessment'}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )
-        ) : null}
-
-        {section === 3 ? (
-          <div className="quiet-scroll h-full overflow-y-auto">
-            <div className="mx-auto max-w-[780px] pb-4">
-              <h1 className="display text-[clamp(26px,3.4vw,38px)] leading-[1.1]">{latest ? `${DEFINITIONS[latest.assessmentId].title}: what was captured` : 'Nothing captured yet'}</h1>
-              {latest ? (
-                <SessionReport session={latest} previous={previousOf(state.assessmentSessions ?? [], latest)} tone="light" audience="clinical" className="mt-5" />
-              ) : (
-                <>
-                  <p className="mt-3 max-w-[58ch] text-[16px] leading-[1.55] text-ink-soft">
-                    This section shows the session recorded in section 3. No result is shown until one has actually been
-                    captured: nothing here is pre-filled.
-                  </p>
-                  <Button variant="primary" size="lg" className="mt-5" onClick={() => go(2)}>
-                    Go to the assessment
-                  </Button>
-                </>
-              )}
-            </div>
+        {confirmReset ? (
+          <div className="dialog-in mx-auto mt-3 flex max-w-[1320px] items-center justify-between gap-4 rounded-[14px] bg-white px-5 py-3 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-16px_rgba(20,33,61,0.3)]" role="alertdialog" aria-label="Reset the walkthrough">
+            <p className="text-[14px] font-medium leading-5">
+              Remove the {captured.length} {captured.length === 1 ? 'session' : 'sessions'} captured here and go back to the start? The illustrative history stays.
+            </p>
+            <span className="flex shrink-0 gap-2">
+              <button type="button" onClick={() => setConfirmReset(false)} className={cx(pill, 'h-9 bg-white shadow-[inset_0_0_0_1px_rgba(20,33,61,0.22)]')}>
+                Cancel
+              </button>
+              <button type="button" onClick={reset} className={cx(pill, 'h-9 bg-[#14213D] text-white hover:bg-[#0C1528]')}>
+                <Check size={15} weight="bold" aria-hidden="true" /> Reset
+              </button>
+            </span>
           </div>
         ) : null}
+      </div>
 
-        {section === 4 ? (
-          <div className="quiet-scroll h-full overflow-y-auto">
-            <div className="mx-auto max-w-[1080px] pb-4">
-              <div className="flex flex-wrap items-end justify-between gap-3 pb-4">
-                <h1 className="display text-[clamp(24px,3vw,34px)] leading-[1.1]">In the clinician record: {patient.name}, fictional</h1>
-                <Link to={`/clinician/patients/${patient.id}?tab=movement`} className="glass inline-flex min-h-11 items-center rounded-full px-4 text-[14px] font-bold text-ink hover:bg-white">
-                  Open the full record
-                </Link>
-              </div>
-              <AssessmentReviewPanel patient={patient} state={state} today={today} />
-            </div>
-          </div>
-        ) : null}
+      <main key={section} className="absolute inset-0" aria-label={SECTIONS[section].title}>
+        {section === 0 ? <IntroSection /> : null}
+        {section === 1 ? <AppSection /> : null}
+        {section === 2 ? <MovementSection backup={backup} round={round} onUseBackup={() => !backup && toggleBackup()} onDone={() => go(3)} /> : null}
+        {section === 3 ? <ResultsSection latest={latest} previous={latest ? previousOf(state.assessmentSessions ?? [], latest) : null} onRun={() => go(2)} /> : null}
+        {section === 4 ? <ClinicianSection patientId={patient.id} /> : null}
       </main>
 
-      {/* Speaker's notes and stepping */}
-      <footer className="glass-bar flex shrink-0 items-center gap-3 px-4 py-2.5 lg:px-8">
-        <button type="button" onClick={() => go(section - 1)} disabled={section === 0} aria-label="Previous section" className={cx(barButton, 'shrink-0 disabled:opacity-35')}>
-          <ArrowLeft size={18} weight="bold" aria-hidden="true" />
-        </button>
-        <p className={cx('min-w-0 flex-1 text-[13.5px] leading-5', notes ? 'text-ink' : 'truncate text-ink-soft')}>
-          {notes ? NOTES[section] : `${section + 1} of ${SECTIONS.length}, ${SECTIONS[section].title}. Keys: 1 to 5, arrows, F full screen, B backup, N notes, R reset`}
-        </p>
-        <button type="button" onClick={() => go(section + 1)} disabled={section === SECTIONS.length - 1} aria-label="Next section" className={cx(barButton, 'shrink-0 disabled:opacity-35')}>
-          <ArrowRight size={18} weight="bold" aria-hidden="true" />
-        </button>
-      </footer>
     </div>
   );
 }

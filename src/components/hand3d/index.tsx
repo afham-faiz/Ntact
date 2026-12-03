@@ -9,11 +9,11 @@
 import { lazy, Suspense } from 'react';
 import type { Finger, Hand } from '../../domain/types';
 import { cx } from '../ui';
-import type { PoseName, PoseStep } from './poses';
+import type { PoseLike, PoseStep } from './poses';
 
 export interface Hand3DOptions {
-  /** A still pose. Ignored when `sequence` is given. */
-  pose?: PoseName;
+  /** A still pose, named or as joint angles. Ignored when `sequence` is given. */
+  pose?: PoseLike;
   /** A looping animation through these poses. */
   sequence?: readonly PoseStep[];
   /** The digit drawn in gold; `null` for none. */
@@ -43,4 +43,4 @@ export function Hand3D({ label, className, ...options }: Hand3DOptions & { label
   );
 }
 
-export type { PoseName, PoseStep } from './poses';
+export type { HandPose3D, PoseLike, PoseName, PoseStep } from './poses';

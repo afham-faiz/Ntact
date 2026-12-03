@@ -48,6 +48,31 @@ export const POSES: Record<PoseName, HandPose3D> = {
 };
 
 /** `t` of the way from `a` to `b`; the thumb goes `thumbT` of the way, `t` unless given. */
+/**
+ * The thumb brought to one fingertip, that finger coming in to meet it: tip to tip,
+ * pad to pad. Solved on the model itself so the thumb meets the finger without
+ * passing through any other (local/scripts/solve-opposition.ts).
+ */
+const OPPOSITION: Record<LongFinger, { finger: FingerAngles; thumb: ThumbAngles }> = {
+  index: { finger: { mcp: 50, pip: 55, dip: 25, spread: 0.6 }, thumb: { cmcFlex: 26, cmcAcross: -22, mcp: 22, ip: 22 } },
+  middle: { finger: { mcp: 55, pip: 60, dip: 30, spread: 0.6 }, thumb: { cmcFlex: 36, cmcAcross: -10, mcp: 22, ip: 22 } },
+  ring: { finger: { mcp: 62, pip: 68, dip: 34, spread: 0.6 }, thumb: { cmcFlex: 47, cmcAcross: -44, mcp: 22, ip: 22 } },
+  little: { finger: { mcp: 70, pip: 72, dip: 38, spread: 0.6 }, thumb: { cmcFlex: 44, cmcAcross: -64, mcp: 40, ip: 34 } },
+};
+
+export function oppositionPose(toward: LongFinger): HandPose3D {
+  const pose = uniform({ mcp: 0, pip: 0, dip: 0, spread: 0.6 }, OPPOSITION[toward].thumb);
+  pose.fingers[toward] = { ...OPPOSITION[toward].finger };
+  return pose;
+}
+
+/** One finger bent on its own, the others open. */
+export function oneFingerPose(finger: LongFinger): HandPose3D {
+  const pose = uniform({ mcp: 0, pip: 0, dip: 0, spread: 0.8 }, { cmcFlex: 0, cmcAcross: 0, mcp: 0, ip: 0 });
+  pose.fingers[finger] = { mcp: 68, pip: 88, dip: 44, spread: 0.3 };
+  return pose;
+}
+
 export function mixPoses(a: HandPose3D, b: HandPose3D, t: number, thumbT = t): HandPose3D {
   const m = (x: number, y: number) => x + (y - x) * t;
   const n = (x: number, y: number) => x + (y - x) * thumbT;
@@ -63,9 +88,16 @@ export function mixPoses(a: HandPose3D, b: HandPose3D, t: number, thumbT = t): H
   };
 }
 
+/** A named pose, or joint angles of its own. */
+export type PoseLike = PoseName | HandPose3D;
+
+export function resolvePose(pose: PoseLike): HandPose3D {
+  return typeof pose === 'string' ? POSES[pose] : pose;
+}
+
 /** One step of a looping animation: move to `pose`, then hold it. */
 export interface PoseStep {
-  pose: PoseName;
+  pose: PoseLike;
   /** Seconds to hold once there. */
   hold: number;
 }
@@ -92,13 +124,13 @@ export function moveProgress(k: number, closing: boolean): { fingers: number; th
 /** The pose `seconds` into a looping sequence. */
 export function poseAt(sequence: readonly PoseStep[], seconds: number): HandPose3D {
   if (sequence.length === 0) return POSES.open;
-  if (sequence.length === 1) return POSES[sequence[0].pose];
+  if (sequence.length === 1) return resolvePose(sequence[0].pose);
   const total = sequence.reduce((sum, step) => sum + MOVE_SECONDS + step.hold, 0);
   let time = ((seconds % total) + total) % total;
   for (let index = 0; index < sequence.length; index += 1) {
     const step = sequence[index];
-    const from = POSES[sequence[(index - 1 + sequence.length) % sequence.length].pose];
-    const to = POSES[step.pose];
+    const from = resolvePose(sequence[(index - 1 + sequence.length) % sequence.length].pose);
+    const to = resolvePose(step.pose);
     if (time < MOVE_SECONDS) {
       const progress = moveProgress(time / MOVE_SECONDS, flexion(to) > flexion(from));
       return mixPoses(from, to, progress.fingers, progress.thumb);
@@ -107,7 +139,7 @@ export function poseAt(sequence: readonly PoseStep[], seconds: number): HandPose
     if (time < step.hold) return to;
     time -= step.hold;
   }
-  return POSES[sequence[sequence.length - 1].pose];
+  return resolvePose(sequence[sequence.length - 1].pose);
 }
 
 /** Bone names of the model (WebXR hand joints) that belong to a digit, beyond its knuckle. */

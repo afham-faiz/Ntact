@@ -8,7 +8,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Hand3DOptions } from './index';
-import { POSES, poseAt } from './poses';
+import { poseAt, resolvePose } from './poses';
 import { applyPose, extendForearm, rigOf, tint, type Rig } from './rig';
 
 const MODEL_URL = `${import.meta.env.BASE_URL}models/hand/right.glb`;
@@ -57,6 +57,13 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
   const hostRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const sequenceKey = sequence ? JSON.stringify(sequence) : '';
+  const poseKey = typeof pose === 'string' ? pose : JSON.stringify(pose);
+  // What can change while the hand is on screen. Read every frame, so a new pose or
+  // turn never rebuilds the scene: a live guide changes stage several times a second.
+  const live = useRef({ pose, sequence, yaw, sway, turn, follow });
+  live.current = { pose, sequence, yaw, sway, turn, follow };
+  /** Set by the scene: starts the sequence again from its first step and draws. */
+  const restart = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -72,12 +79,13 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
     let rig: Rig | null = null;
     let visible = true;
     const reduced = prefersReducedMotion();
-    const following = follow && !reduced;
-    const animated = !reduced && ((sequence?.length ?? 0) > 1 || sway || turn !== 0 || following);
     // Where the pointer asks the hand to look, and where it is looking now, eased towards it each frame.
     const aim = { yaw: 0, pitch: 0 };
     const look = { yaw: 0, pitch: 0 };
-    const steps = sequence ?? [];
+    const isAnimated = () => {
+      const now = live.current;
+      return !reduced && ((now.sequence?.length ?? 0) > 1 || now.sway || now.turn !== 0 || now.follow || Math.abs(aim.yaw - look.yaw) + Math.abs(aim.pitch - look.pitch) > 0.05);
+    };
 
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.toneMapping = THREE.NeutralToneMapping;
@@ -121,27 +129,36 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
       camera.position.set(0, middle, distance);
       camera.lookAt(0, middle, 0);
       camera.updateProjectionMatrix();
-      if (!animated) draw(performance.now());
+      if (!isAnimated()) draw(performance.now());
     };
 
-    const start = performance.now();
+    let start = performance.now();
     const draw = (now: number) => {
       frame = 0;
       if (!rig || disposed) return;
+      const { pose: still, sequence: steps = [], yaw: facing, sway: drifting, turn: turning, follow: following } = live.current;
       const seconds = (now - start) / 1000;
-      const current = steps.length > 1 && !reduced ? poseAt(steps, seconds) : POSES[steps[0]?.pose ?? pose];
+      const current = steps.length > 1 && !reduced ? poseAt(steps, seconds) : resolvePose(steps[0]?.pose ?? still);
       applyPose(rig, current);
-      const swing = turn && !reduced ? (0.5 + 0.5 * Math.sin(seconds / 2.4)) * turn : 0;
-      const drift = sway && !reduced ? Math.sin(seconds / 3.1) * 10 : 0;
+      if (!following || reduced) {
+        aim.yaw = 0;
+        aim.pitch = 0;
+      }
+      const swing = turning && !reduced ? (0.5 + 0.5 * Math.sin(seconds / 2.4)) * turning : 0;
+      const drift = drifting && !reduced ? Math.sin(seconds / 3.1) * 10 : 0;
       look.yaw += (aim.yaw - look.yaw) * 0.08;
       look.pitch += (aim.pitch - look.pitch) * 0.08;
-      const tilt = (sway && !reduced ? Math.sin(seconds / 2.6) * 0.05 : 0) + THREE.MathUtils.degToRad(look.pitch);
-      turner.rotation.set(tilt, THREE.MathUtils.degToRad(yaw + drift - swing + look.yaw), 0);
+      const tilt = (drifting && !reduced ? Math.sin(seconds / 2.6) * 0.05 : 0) + THREE.MathUtils.degToRad(look.pitch);
+      turner.rotation.set(tilt, THREE.MathUtils.degToRad(facing + drift - swing + look.yaw), 0);
       renderer.render(scene, camera);
-      if (animated && visible && !document.hidden) frame = requestAnimationFrame(draw);
+      if (isAnimated() && visible && !document.hidden) frame = requestAnimationFrame(draw);
     };
     const wake = () => {
-      if (animated && visible && !document.hidden && frame === 0) frame = requestAnimationFrame(draw);
+      if (visible && !document.hidden && frame === 0) frame = requestAnimationFrame(draw);
+    };
+    restart.current = () => {
+      start = performance.now();
+      wake();
     };
 
     const resizer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
@@ -156,15 +173,16 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
     watcher?.observe(host);
     document.addEventListener('visibilitychange', wake);
     const onPointer = (event: PointerEvent) => {
-      if (event.pointerType === 'touch') return;
+      if (event.pointerType === 'touch' || !live.current.follow || reduced) return;
       const box = host.getBoundingClientRect();
       const x = (event.clientX - (box.left + box.width / 2)) / (window.innerWidth * FOLLOW_REACH);
       const y = (event.clientY - (box.top + box.height / 2)) / (window.innerHeight * FOLLOW_REACH);
       // A left hand is drawn mirrored, so it turns the other way to face the same point.
       aim.yaw = Math.max(-1, Math.min(1, x)) * FOLLOW_YAW * (side === 'left' ? -1 : 1);
       aim.pitch = Math.max(-1, Math.min(1, y)) * FOLLOW_PITCH;
+      wake();
     };
-    if (following) window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('pointermove', onPointer, { passive: true });
 
     loadModel()
       .then((source) => {
@@ -195,6 +213,7 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
 
     return () => {
       disposed = true;
+      restart.current = null;
       if (frame) cancelAnimationFrame(frame);
       resizer?.disconnect();
       watcher?.disconnect();
@@ -210,8 +229,12 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
       renderer.forceContextLoss();
       canvas.remove();
     };
-    // `sequence` is compared by value through `sequenceKey`.
-  }, [pose, sequenceKey, highlight, side, yaw, sway, turn, follow, framing]);
+  }, [highlight, side, framing]);
+
+  // A new pose or sequence starts from its beginning; a new turn just draws.
+  useEffect(() => {
+    restart.current?.();
+  }, [poseKey, sequenceKey, yaw, sway, turn, follow]);
 
   return <div ref={hostRef} className="absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }} />;
 }

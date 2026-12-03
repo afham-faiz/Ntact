@@ -20,21 +20,21 @@ interface ButtonStyle {
 const VARIANT: Record<Variant, string> = {
   primary: 'btn-primary text-white shadow-button',
   navy: 'btn-navy text-white',
-  white: 'glass text-ink hover:bg-white',
+  white: 'bg-white text-ink shadow-soft hover:bg-navy-50',
   soft: 'bg-ink/[0.06] text-ink hover:bg-ink/10',
-  outline: 'border border-ink/15 bg-white/70 text-ink shadow-soft backdrop-blur-md hover:border-ink/45 hover:bg-white',
+  outline: 'border border-ink/15 bg-white text-ink hover:border-ink/45',
   ghost: 'bg-transparent text-ink hover:bg-ink/[0.06]',
   glass: 'glass-dark text-white hover:bg-white/[0.14]',
   danger: 'bg-wine-600 text-white hover:bg-wine-800',
 };
 
-// Patient sizes (md and up) are pills and meet the 44 px touch minimum. sm and xs are for the desktop portal.
+// Every button is a pill. Patient sizes (md and up) meet the 44 px touch minimum; sm and xs are for the desktop portal.
 const SIZE: Record<Size, string> = {
-  xl: 'min-h-16 rounded-[20px] px-7 text-[18px]',
-  lg: 'min-h-14 rounded-[18px] px-6 text-[16.5px]',
-  md: 'min-h-12 rounded-[15px] px-5 text-[15px]',
-  sm: 'min-h-10 rounded-[10px] px-3.5 text-[14px]',
-  xs: 'min-h-8 rounded-[8px] px-2.5 text-[13px]',
+  xl: 'min-h-16 rounded-full px-8 text-[18px]',
+  lg: 'min-h-14 rounded-full px-7 text-[16.5px]',
+  md: 'min-h-12 rounded-full px-6 text-[15px]',
+  sm: 'min-h-10 rounded-full px-4 text-[14px]',
+  xs: 'min-h-8 rounded-full px-3 text-[13px]',
 };
 
 export function buttonClass({ variant = 'primary', size = 'md', block = false }: ButtonStyle = {}): string {
@@ -65,12 +65,12 @@ export function ButtonLink({ variant, size, block, className, ...rest }: ButtonL
 
 // ---------- Surfaces ----------
 
-/** Frosted-glass card for the patient app: large radius, soft lift over the lit ground. */
+/** White card for the patient app: large radius, soft lift off the pale ground. */
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx('glass rounded-[22px]', className)}>{children}</div>;
+  return <div className={cx('glass rounded-[24px]', className)}>{children}</div>;
 }
 
-/** Frosted-glass panel for the clinician dashboard. */
+/** White panel for the clinician dashboard. */
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
   return <section className={cx('glass rounded-[20px]', className)}>{children}</section>;
 }
@@ -233,9 +233,9 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cx(
-        'rounded-[12px] bg-ink/[0.06] p-1',
+        'rounded-full bg-ink/[0.06] p-1',
         block ? 'flex w-full' : 'inline-flex',
-        size === 'sm' && 'rounded-[11px] p-[3px]',
+        size === 'sm' && 'p-[3px]',
         className,
       )}
       onKeyDown={(event) => {
@@ -261,7 +261,7 @@ export function Segmented<T extends string>({
             className={cx(
               'font-semibold transition-[background-color,color,box-shadow] duration-150',
               block && 'flex-1',
-              size === 'md' ? 'min-h-11 rounded-[9px] px-4 text-[14px]' : 'min-h-8 rounded-[8px] px-3 text-[13px]',
+              size === 'md' ? 'min-h-11 rounded-full px-4 text-[14px]' : 'min-h-8 rounded-full px-3 text-[13px]',
               selected ? 'bg-paper text-ink shadow-soft' : 'text-ink-soft hover:text-ink',
             )}
           >

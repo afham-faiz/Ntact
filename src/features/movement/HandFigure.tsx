@@ -1,46 +1,31 @@
 /**
- * Instructional figures: a drawn hand showing a movement, so that nobody has to
- * read a paragraph and guess.
+ * Instructional figures: a hand showing a movement, so that nobody has to read a
+ * paragraph and guess.
  *
  *   MovementGuide   the movement, animated: start, move, hold, return, on a loop,
  *                   or following the stage a live session has reached
  *   HandDrawing     one still posture
  *
- * Both are drawn from the app's kinematic hand model in the view the person is
- * being asked for, mirrored the way a selfie view mirrors them. They are
+ * Both are the porcelain 3D hand, bent at its joints, in the view the person is
+ * being asked for and mirrored the way a selfie view mirrors them. They are
  * illustrations: never a picture of a person, never a measurement.
+ *
+ * `HandSvg` and `posePoints` draw the older flat hand from the kinematic model; only
+ * the design lab still uses them.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { recommendedView, type ResolvedAssessment } from '../../assessment/definitions';
 import type { CameraSetup } from '../../assessment/types';
 import { usePrefersReducedMotion } from '../../app/hooks';
+import { Hand3D } from '../../components/hand3d';
+import { POSES, oneFingerPose, oppositionPose as oppositionPose3D, type HandPose3D, type PoseStep } from '../../components/hand3d/poses';
 import { cx } from '../../components/ui';
 import type { Finger, Hand } from '../../domain/types';
 import type { HandView } from '../../tracking/geometry';
-import { blendPose, observePose, oppositionPose, postureOf, yawForView, type HandPose } from '../../tracking/handModel';
-import { ART_DARK, ART_LIGHT, colourOf, forearmEnd, handOps, type ArtPoint, type ArtStyle } from './handArt';
+import { observePose, type HandPose } from '../../tracking/handModel';
+import { colourOf, forearmEnd, handOps, type ArtPoint, type ArtStyle } from './handArt';
 
 type FigureKey = ResolvedAssessment['definition']['figure']['start' | 'target'];
-
-function poseFor(key: FigureKey, hand: Hand, setup: ResolvedAssessment): HandPose {
-  if (key === 'opposition-open') return oppositionPose(hand, setup.focus, 0);
-  if (key === 'opposition-touch') return oppositionPose(hand, setup.focus, 1);
-  if (setup.definition.digits === 'one-finger' && key !== 'open') {
-    // Only the chosen finger bends.
-    const pose = postureOf('open', hand);
-    pose.fingers[setup.focus] = { mcp: 68, pip: 88, dip: 44 };
-    return pose;
-  }
-  return postureOf(key, hand);
-}
-
-/** How the hand is turned in the drawing: the view being asked for, eased off a touch from dead side-on so the far fingers show behind the near one. */
-function cameraFor(view: HandView, hand: Hand): { yaw: number; pitch: number } {
-  if (view === 'radial' || view === 'ulnar') return { yaw: yawForView(view, hand) * 0.94, pitch: 0 };
-  if (view === 'oblique') return { yaw: yawForView('ulnar', hand) * 0.5, pitch: 0 };
-  // Palm-on is drawn square to the viewer, like the app's other hand illustration.
-  return { yaw: 0, pitch: 0 };
-}
 
 function project(pose: HandPose, camera: { yaw: number; pitch: number }, mirror: boolean): ArtPoint[] {
   // A long lens: the drawing is flat, like the app's other hand illustration, with no near-and-far distortion.
@@ -122,45 +107,72 @@ export function HandSvg({
   );
 }
 
-function highlightOf(setup: ResolvedAssessment): Finger[] {
-  if (setup.definition.primary === 'opposition') return ['thumb', setup.focus];
-  return setup.definition.digits === 'one-finger' ? [setup.focus] : [];
+// ---------- The guide, on the porcelain 3D hand ----------
+
+/** A posture of a movement as joint angles for the 3D hand. */
+function guidePose(key: FigureKey, setup: ResolvedAssessment): HandPose3D {
+  if (key === 'opposition-open') return POSES.open;
+  if (key === 'opposition-touch') return oppositionPose3D(setup.focus);
+  if (setup.definition.digits === 'one-finger' && key !== 'open') return oneFingerPose(setup.focus);
+  return POSES[key];
+}
+
+/**
+ * How the 3D hand is turned for the view being asked for, in degrees. Negative brings
+ * the thumb side round to the camera, whichever hand is drawn.
+ */
+function guideYaw(view: HandView): number {
+  if (view === 'radial') return -72;
+  if (view === 'ulnar') return 72;
+  if (view === 'oblique') return 38;
+  if (view === 'dorsal') return 180;
+  return 0;
+}
+
+/** The digit shown in gold: the one the movement is about, if there is one. */
+function guideHighlight(setup: ResolvedAssessment): Finger | null {
+  if (setup.definition.primary === 'opposition' || setup.definition.digits === 'one-finger') return setup.focus;
+  return null;
+}
+
+/** A selfie view mirrors you, so a right hand is drawn as the left hand you see in a mirror. */
+const mirrored = (hand: Hand): Hand => (hand === 'right' ? 'left' : 'right');
+
+/** The porcelain hand is white, so it always stands on a tinted stage of its own, never on a white card. */
+const STAGE = {
+  light: 'linear-gradient(180deg, #EEF2F8 0%, #D5DDEA 100%)',
+  dark: 'linear-gradient(180deg, #1C2C52 0%, #0E1A33 100%)',
+} as const;
+
+function Stage({ tone, children, className }: { tone: 'light' | 'dark'; children: ReactNode; className?: string }) {
+  return (
+    <div className={cx('relative aspect-square w-full overflow-hidden rounded-[20px]', className)} style={{ background: STAGE[tone], boxShadow: tone === 'light' ? 'inset 0 0 0 1px rgba(20,33,61,0.06)' : 'inset 0 0 0 1px rgba(255,255,255,0.08)' }}>
+      {children}
+    </div>
+  );
 }
 
 /** One still posture of the movement. */
 export function HandDrawing({ setup, hand, which, camera = 'laptop', tone = 'light', className }: { setup: ResolvedAssessment; hand: Hand; which: 'start' | 'target'; camera?: CameraSetup; tone?: 'light' | 'dark'; className?: string }) {
-  const points = useMemo(() => {
-    const view = cameraFor(recommendedView(setup.definition, setup.focus, camera), hand);
-    const start = project(poseFor(setup.definition.figure.start, hand, setup), view, true);
-    const target = project(poseFor(setup.definition.figure.target, hand, setup), view, true);
-    return place(which === 'start' ? start : target, boxOf([start, target]));
-  }, [setup, hand, which, camera]);
-  return <HandSvg points={points} style={tone === 'dark' ? ART_DARK : ART_LIGHT} highlight={highlightOf(setup)} label={which === 'start' ? 'Start position' : 'Target position'} className={className} />;
+  const view = recommendedView(setup.definition, setup.focus, camera);
+  return (
+    <Stage tone={tone} className={className}>
+      <Hand3D
+        pose={guidePose(which === 'start' ? setup.definition.figure.start : setup.definition.figure.target, setup)}
+        side={mirrored(hand)}
+        yaw={guideYaw(view)}
+        highlight={guideHighlight(setup)}
+        label={which === 'start' ? 'Start position' : 'Target position'}
+        className="absolute inset-0"
+      />
+    </Stage>
+  );
 }
 
 export type GuideStage = 'start' | 'move' | 'hold' | 'return';
 
-const ease = (t: number): number => {
-  const c = Math.min(1, Math.max(0, t));
-  return c * c * (3 - 2 * c);
-};
-
-/** The loop: wait at the start, move, hold, move back. Seconds. */
-const LOOP = { start: 0.9, move: 1.1, hold: 1.5, back: 1.1 };
-const LOOP_TOTAL = LOOP.start + LOOP.move + LOOP.hold + LOOP.back;
-
-function loopAt(seconds: number): { amount: number; stage: GuideStage } {
-  const t = seconds % LOOP_TOTAL;
-  if (t < LOOP.start) return { amount: 0, stage: 'start' };
-  if (t < LOOP.start + LOOP.move) return { amount: ease((t - LOOP.start) / LOOP.move), stage: 'move' };
-  if (t < LOOP.start + LOOP.move + LOOP.hold) return { amount: 1, stage: 'hold' };
-  return { amount: 1 - ease((t - LOOP.start - LOOP.move - LOOP.hold) / LOOP.back), stage: 'return' };
-}
-
-const STAGE_WORD: Record<GuideStage, string> = { start: 'Start', move: 'Move', hold: 'Hold', return: 'Return' };
-
 /**
- * The movement, animated.
+ * The movement, shown on the porcelain hand.
  *
  * With no `stage`, it loops through the whole movement. With one, it shows what
  * to do at that stage of a live session: the start position, the movement into
@@ -186,97 +198,59 @@ export function MovementGuide({
   className?: string;
 }) {
   const reduced = usePrefersReducedMotion();
-  const [seconds, setSeconds] = useState(0);
-  const started = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (reduced || stage === 'start' || stage === 'hold') return;
-    let request = 0;
-    started.current = null;
-    const tick = (now: number) => {
-      if (started.current === null) started.current = now;
-      setSeconds((now - started.current) / 1000);
-      request = requestAnimationFrame(tick);
-    };
-    request = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(request);
-  }, [reduced, stage]);
-
-  const frames = useMemo(() => {
-    const view = cameraFor(recommendedView(setup.definition, setup.focus, camera), hand);
-    const from = poseFor(setup.definition.figure.start, hand, setup);
-    const to = poseFor(setup.definition.figure.target, hand, setup);
-    const box = boxOf([project(from, view, true), project(to, view, true)]);
-    return { view, from, to, box };
-  }, [setup, hand, camera]);
-
-  const style = tone === 'dark' ? ART_DARK : ART_LIGHT;
+  const view = recommendedView(setup.definition, setup.focus, camera);
+  const from = guidePose(setup.definition.figure.start, setup);
+  const to = guidePose(setup.definition.figure.target, setup);
   const soft = tone === 'dark' ? 'text-mist' : 'text-ink-soft';
   const strong = tone === 'dark' ? 'text-white' : 'text-ink';
-  const highlight = highlightOf(setup);
+  const common = { side: mirrored(hand), yaw: guideYaw(view), highlight: guideHighlight(setup) };
 
   if (reduced) {
     return (
       <div className={className}>
         <div className="flex items-center gap-2">
           <figure className="min-w-0 flex-1">
-            <HandDrawing setup={setup} hand={hand} which="start" camera={camera} tone={tone} />
-            <figcaption className={cx('text-center text-[12.5px] font-semibold', soft)}>Start</figcaption>
+            <Stage tone={tone}>
+              <Hand3D {...common} pose={from} label={`${setup.definition.title}: start position`} className="absolute inset-0" />
+            </Stage>
+            <figcaption className={cx('mt-1 text-center text-[12.5px] font-semibold', soft)}>Start</figcaption>
           </figure>
           <figure className="min-w-0 flex-1">
-            <HandDrawing setup={setup} hand={hand} which="target" camera={camera} tone={tone} />
-            <figcaption className={cx('text-center text-[12.5px] font-semibold', soft)}>Hold</figcaption>
+            <Stage tone={tone}>
+              <Hand3D {...common} pose={to} label={`${setup.definition.title}: the position to hold`} className="absolute inset-0" />
+            </Stage>
+            <figcaption className={cx('mt-1 text-center text-[12.5px] font-semibold', soft)}>Hold</figcaption>
           </figure>
         </div>
       </div>
     );
   }
 
-  let amount: number;
-  let showing: GuideStage;
-  if (stage === 'start') {
-    amount = 0;
-    showing = 'start';
-  } else if (stage === 'hold') {
-    amount = 1;
-    showing = 'hold';
-  } else if (stage === 'move') {
-    // Start, into the target, a beat there, and again.
-    const t = seconds % 2.6;
-    amount = t < 0.5 ? 0 : t < 1.6 ? ease((t - 0.5) / 1.1) : 1;
-    showing = 'move';
-  } else if (stage === 'return') {
-    const t = seconds % 2.6;
-    amount = t < 0.5 ? 1 : t < 1.6 ? 1 - ease((t - 0.5) / 1.1) : 0;
-    showing = 'return';
-  } else {
-    const at = loopAt(seconds);
-    amount = at.amount;
-    showing = at.stage;
-  }
-
-  const points = place(project(blendPose(frames.from, frames.to, amount), frames.view, true), frames.box);
-  const order: GuideStage[] = ['start', 'move', 'hold', 'return'];
+  // The start, into the target and held there; or, for the way back, the reverse.
+  const sequence: PoseStep[] | undefined =
+    stage === 'start' || stage === 'hold'
+      ? undefined
+      : stage === 'return'
+        ? [
+            { pose: to, hold: 0.5 },
+            { pose: from, hold: 1 },
+          ]
+        : [
+            { pose: from, hold: stage === 'move' ? 0.5 : 0.9 },
+            { pose: to, hold: stage === 'move' ? 1 : 1.5 },
+          ];
+  const words = stage === 'start' ? 'the start position' : stage === 'hold' ? 'the position to hold' : stage === 'return' ? 'moving back to the start' : 'the movement, start to finish';
 
   return (
     <div className={className}>
-      <HandSvg points={points} style={style} highlight={highlight} label={`${setup.definition.title}: ${STAGE_WORD[showing].toLowerCase()}`} />
+      <Stage tone={tone}>
+        <Hand3D {...common} pose={stage === 'hold' ? to : from} sequence={sequence} label={`${setup.definition.title}: ${words}`} className="absolute inset-0" />
+      </Stage>
       {caption ? (
-        <ol className="mt-1 flex justify-center gap-1.5" aria-hidden="true">
-          {order.map((item) => (
-            <li
-              key={item}
-              className={cx(
-                'rounded-full px-2.5 py-0.5 text-[11.5px] font-bold leading-5 transition-colors duration-200',
-                item === showing ? (tone === 'dark' ? 'bg-mint text-ink' : 'bg-ink text-mint') : cx(soft, 'bg-transparent'),
-              )}
-            >
-              {STAGE_WORD[item]}
-            </li>
-          ))}
-        </ol>
+        <p className={cx('mt-1.5 text-center text-[11.5px] leading-4', soft)}>
+          An illustration, shown as a mirror would show you. <span className={cx('sr-only-live', strong)}>Not a picture of your hand.</span>
+        </p>
       ) : null}
-      {caption ? <p className={cx('mt-1.5 text-center text-[11.5px] leading-4', soft)}>An illustration drawn by the app, shown as a mirror would show you. <span className={cx('sr-only-live', strong)}>Not a picture of your hand.</span></p> : null}
     </div>
   );
 }
