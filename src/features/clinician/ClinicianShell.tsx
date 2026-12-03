@@ -62,6 +62,7 @@ export function ClinicianShell() {
           <p className="mt-6 hidden px-3 text-[12.5px] leading-5 text-mist lg:block">Switch view</p>
           <ul className="mt-1 flex gap-1 lg:flex-col">
             {[
+              { to: '/demo', label: 'Front door' },
               { to: '/patient', label: 'Patient app' },
               { to: '/demo/controls', label: 'Demo controls' },
             ].map((link) => (

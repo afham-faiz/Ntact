@@ -112,7 +112,7 @@ export function PatientFrame() {
       <div className="ground-wide min-h-dvh frame:grid frame:place-items-center frame:px-6 frame:py-5 lg:grid-cols-[1fr_auto_1fr] lg:gap-14">
         <aside className="hidden max-w-[260px] justify-self-end lg:block">
           <Wordmark />
-          <p className="mt-7 text-[22px] font-bold leading-7 tracking-[-0.02em] text-ink">Patient app</p>
+          <p className="mt-7 font-display text-[30px] leading-9 tracking-[-0.01em] text-ink">Patient app</p>
           <p className="mt-2 text-[14.5px] leading-6 text-ink-soft">
             Shown as {patient.name}, a fictional person.{' '}
             {device.simulated
@@ -120,6 +120,15 @@ export function PatientFrame() {
               : 'Set to use the physical wearable over Bluetooth.'}
           </p>
           <div className="mt-6 flex flex-col gap-2">
+            <Link
+              to="/demo"
+              className="glass inline-flex min-h-11 items-center justify-between rounded-[14px] px-4 text-[14px] font-semibold text-ink hover:bg-white"
+            >
+              Front door
+              <span aria-hidden="true" className="text-ink-faint">
+                ›
+              </span>
+            </Link>
             <Link
               to="/demo/controls"
               className="glass inline-flex min-h-11 items-center justify-between rounded-[14px] px-4 text-[14px] font-semibold text-ink hover:bg-white"
