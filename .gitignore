@@ -11,3 +11,6 @@ docs/screenshots/_tmp
 
 # MediaPipe runtime, copied from node_modules at dev and build time
 public/mediapipe
+
+# Local-only recordings and lab inputs (never committed)
+local/

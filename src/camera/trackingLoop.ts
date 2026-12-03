@@ -34,8 +34,27 @@ export interface FrameSource {
   poll(now: number): SourceFrame | null;
   /** True when the source has nothing more to give (a recording that has played through). */
   readonly ended: boolean;
+  /** Lets go of anything the source holds. */
+  close?(): void;
 }
 
+type VideoFrameMetadata = { mediaTime: number; captureTime?: number; expectedDisplayTime?: number };
+type FrameVideo = HTMLVideoElement & {
+  requestVideoFrameCallback?(callback: (now: number, metadata: VideoFrameMetadata) => void): number;
+  cancelVideoFrameCallback?(handle: number): void;
+};
+
+/** Without a `poll` for this long, a frame-driven source stops running the model by itself. */
+const IDLE_MS = 500;
+
+/**
+ * The live camera. Where the browser can say when each video frame arrives
+ * (`requestVideoFrameCallback`: Chrome, Edge, Safari), the model runs on every
+ * new frame as it arrives and is given that frame's capture time, so the
+ * smoothing works from the real interval between frames rather than from when
+ * the screen happened to redraw. Elsewhere it falls back to checking for a new
+ * frame on each redraw.
+ */
 export class CameraSource implements FrameSource {
   readonly kind = 'camera' as const;
   readonly ended = false;
@@ -45,28 +64,71 @@ export class CameraSource implements FrameSource {
   private slowFrames = 0;
   /** True while every other frame is being skipped because the model cannot keep up. */
   halved = false;
+  private readonly frameDriven: boolean;
+  private callback: number | null = null;
+  private pending: SourceFrame | null = null;
+  private lastPollAt = 0;
+  private closed = false;
 
   constructor(
     private readonly video: HTMLVideoElement,
     private readonly landmarker: LandmarkerHandle,
-  ) {}
+  ) {
+    this.frameDriven = typeof (video as FrameVideo).requestVideoFrameCallback === 'function';
+  }
 
   aspect(): number {
     return this.video.videoHeight > 0 ? this.video.videoWidth / this.video.videoHeight : 4 / 3;
   }
 
   poll(now: number): SourceFrame | null {
+    if (this.closed) return null;
+    if (!this.frameDriven) return this.pollOnRedraw(now);
+    this.lastPollAt = performance.now();
+    if (this.callback === null) this.listen();
+    const frame = this.pending;
+    this.pending = null;
+    return frame;
+  }
+
+  /** Stops running the model. The source cannot be used again. */
+  close(): void {
+    this.closed = true;
+    if (this.callback !== null) (this.video as FrameVideo).cancelVideoFrameCallback?.(this.callback);
+    this.callback = null;
+    this.pending = null;
+  }
+
+  private listen(): void {
+    const video = this.video as FrameVideo;
+    this.callback = video.requestVideoFrameCallback!((now, metadata) => {
+      this.callback = null;
+      if (this.closed) return;
+      // Nobody has asked for a frame lately: stop, and start again on the next poll.
+      if (performance.now() - this.lastPollAt > IDLE_MS) return;
+      const frame = this.process(metadata.captureTime ?? metadata.expectedDisplayTime ?? now);
+      if (frame) this.pending = frame;
+      this.listen();
+    });
+  }
+
+  private pollOnRedraw(now: number): SourceFrame | null {
     const video = this.video;
-    if (video.readyState < 2 || video.videoWidth === 0 || video.paused) return null;
     // The screen redraws faster than the camera delivers frames.
     if (video.currentTime === this.lastVideoTime) return null;
     this.lastVideoTime = video.currentTime;
+    return this.process(now);
+  }
+
+  private process(t: number): SourceFrame | null {
+    const video = this.video;
+    if (video.readyState < 2 || video.videoWidth === 0 || video.paused) return null;
     if (this.halved) {
       this.skip = !this.skip;
       if (this.skip) return null;
     }
     // The model requires strictly increasing timestamps.
-    const stamp = Math.max(this.lastStamp + 1, Math.round(now));
+    const stamp = Math.max(this.lastStamp + 1, Math.round(t));
     this.lastStamp = stamp;
     const started = performance.now();
     let observations: HandObservation[] = [];
@@ -80,7 +142,7 @@ export class CameraSource implements FrameSource {
     this.slowFrames = Math.max(0, Math.min(60, this.slowFrames + (inferenceMs > (this.halved ? 24 : 42) ? 1 : -1)));
     if (!this.halved && this.slowFrames >= 20) this.halved = true;
     else if (this.halved && this.slowFrames === 0) this.halved = false;
-    return { observations, inferenceMs, t: now };
+    return { observations, inferenceMs, t };
   }
 }
 
@@ -155,6 +217,7 @@ export class TrackingLoop {
   stop(): void {
     this.running = false;
     cancelAnimationFrame(this.request);
+    this.options.source.close?.();
   }
 
   /** Session-long averages, for the stored record. */

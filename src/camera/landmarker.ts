@@ -45,7 +45,9 @@ export interface LandmarkerHandle {
   /** Milliseconds from asking for the model to it being ready. */
   loadMs: number;
   /** Runs the model on the current video frame. `timestamp` must increase from call to call. */
-  detect(video: HTMLVideoElement, timestamp: number): HandObservation[];
+  detect(video: HTMLVideoElement | HTMLCanvasElement, timestamp: number): HandObservation[];
+  /** Frees the model. Only for instances made with `createLandmarker`; the shared one stays loaded. */
+  close?(): void;
 }
 
 /** The model file's bytes from this app or from the device's cache, or null when neither has it. */
@@ -88,77 +90,95 @@ export async function modelAvailableOffline(): Promise<ModelSource | null> {
   return (await storedModel())?.source ?? null;
 }
 
+/** The model's own thresholds. The app uses `DEFAULT_LANDMARKER_OPTIONS`; the tracking lab tries others. */
+export interface LandmarkerOptions {
+  numHands: number;
+  minHandDetectionConfidence: number;
+  minHandPresenceConfidence: number;
+  minTrackingConfidence: number;
+}
+
+export const DEFAULT_LANDMARKER_OPTIONS: LandmarkerOptions = {
+  // One. Assessments and exercises follow one hand, and a second one in the picture is ignored. With one,
+  // the model stops searching the whole picture for more hands once it has one, which saves time on every frame.
+  // (It was two until 3 December 2026, to report a second hand in view; the tracker still copes if a second is reported.)
+  numHands: 1,
+  minHandDetectionConfidence: 0.5,
+  minHandPresenceConfidence: 0.5,
+  minTrackingConfidence: 0.5,
+};
+
+/** A new, separate instance of the model. Most callers want the shared one from `loadLandmarker`. */
+export async function createLandmarker(options: LandmarkerOptions = DEFAULT_LANDMARKER_OPTIONS): Promise<LandmarkerHandle> {
+  const started = typeof performance !== 'undefined' ? performance.now() : 0;
+  const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision');
+  const fileset = await FilesetResolver.forVisionTasks(WASM_BASE);
+  const stored = await storedModel();
+  const model = stored ? { modelAssetBuffer: stored.bytes } : { modelAssetPath: REMOTE_MODEL_URL };
+
+  const create = (delegate: Delegate): Promise<HandLandmarker> =>
+    HandLandmarker.createFromOptions(fileset, {
+      baseOptions: { ...model, delegate },
+      runningMode: 'VIDEO',
+      ...options,
+    });
+
+  let landmarker: HandLandmarker;
+  let delegate: Delegate = 'GPU';
+  try {
+    landmarker = await create('GPU');
+  } catch {
+    // No usable graphics acceleration: slower, but it works.
+    delegate = 'CPU';
+    landmarker = await create('CPU');
+  }
+  if (!stored) rememberModel();
+
+  // The first run compiles the model for the graphics processor and takes a second or two.
+  // It is spent here, on a blank picture, rather than on the first frame of a session.
+  try {
+    const blank = document.createElement('canvas');
+    blank.width = 64;
+    blank.height = 64;
+    blank.getContext('2d')?.fillRect(0, 0, 64, 64);
+    landmarker.detectForVideo(blank, 1);
+  } catch {
+    // Not every browser will run it on a blank canvas. The first real frame then pays for it instead.
+  }
+
+  return {
+    delegate,
+    source: stored?.source ?? 'network',
+    loadMs: (typeof performance !== 'undefined' ? performance.now() : 0) - started,
+    detect(video, timestamp) {
+      const result = landmarker.detectForVideo(video, timestamp);
+      const labels = result.handedness ?? result.handednesses ?? [];
+      const hands: HandObservation[] = [];
+      (result.landmarks ?? []).forEach((image, index) => {
+        if (!image || image.length !== 21) return;
+        const world = result.worldLandmarks?.[index];
+        const category = labels[index]?.[0];
+        hands.push({
+          image: image.map((point) => ({ x: point.x, y: point.y, z: point.z })),
+          world: world && world.length === 21 ? world.map((point) => ({ x: point.x, y: point.y, z: point.z })) : null,
+          label: category?.categoryName === 'Left' || category?.categoryName === 'Right' ? category.categoryName : null,
+          score: typeof category?.score === 'number' ? category.score : null,
+        });
+      });
+      return hands;
+    },
+    close() {
+      landmarker.close();
+    },
+  };
+}
+
 let pending: Promise<LandmarkerHandle> | null = null;
 
 /** Loaded once per page and reused. A failed load is forgotten so that it can be tried again. */
 export function loadLandmarker(): Promise<LandmarkerHandle> {
   if (!pending) {
-    pending = (async (): Promise<LandmarkerHandle> => {
-      const started = typeof performance !== 'undefined' ? performance.now() : 0;
-      const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision');
-      const fileset = await FilesetResolver.forVisionTasks(WASM_BASE);
-      const stored = await storedModel();
-      const model = stored ? { modelAssetBuffer: stored.bytes } : { modelAssetPath: REMOTE_MODEL_URL };
-
-      const create = (delegate: Delegate): Promise<HandLandmarker> =>
-        HandLandmarker.createFromOptions(fileset, {
-          baseOptions: { ...model, delegate },
-          runningMode: 'VIDEO',
-          // Two, so that a second hand in the picture is seen and deliberately ignored rather than confused with the first.
-          numHands: 2,
-          minHandDetectionConfidence: 0.5,
-          minHandPresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-        });
-
-      let landmarker: HandLandmarker;
-      let delegate: Delegate = 'GPU';
-      try {
-        landmarker = await create('GPU');
-      } catch {
-        // No usable graphics acceleration: slower, but it works.
-        delegate = 'CPU';
-        landmarker = await create('CPU');
-      }
-      if (!stored) rememberModel();
-
-      // The first run compiles the model for the graphics processor and takes a second or two.
-      // It is spent here, on a blank picture, rather than on the first frame of a session.
-      let warmStamp = 0;
-      try {
-        const blank = document.createElement('canvas');
-        blank.width = 64;
-        blank.height = 64;
-        blank.getContext('2d')?.fillRect(0, 0, 64, 64);
-        warmStamp = 1;
-        landmarker.detectForVideo(blank, warmStamp);
-      } catch {
-        // Not every browser will run it on a blank canvas. The first real frame then pays for it instead.
-      }
-
-      return {
-        delegate,
-        source: stored?.source ?? 'network',
-        loadMs: (typeof performance !== 'undefined' ? performance.now() : 0) - started,
-        detect(video, timestamp) {
-          const result = landmarker.detectForVideo(video, timestamp);
-          const labels = result.handedness ?? result.handednesses ?? [];
-          const hands: HandObservation[] = [];
-          (result.landmarks ?? []).forEach((image, index) => {
-            if (!image || image.length !== 21) return;
-            const world = result.worldLandmarks?.[index];
-            const category = labels[index]?.[0];
-            hands.push({
-              image: image.map((point) => ({ x: point.x, y: point.y, z: point.z })),
-              world: world && world.length === 21 ? world.map((point) => ({ x: point.x, y: point.y, z: point.z })) : null,
-              label: category?.categoryName === 'Left' || category?.categoryName === 'Right' ? category.categoryName : null,
-              score: typeof category?.score === 'number' ? category.score : null,
-            });
-          });
-          return hands;
-        },
-      };
-    })().catch((error: unknown) => {
+    pending = createLandmarker().catch((error: unknown) => {
       pending = null;
       throw new CameraError('model', error instanceof Error ? error.message : String(error));
     });

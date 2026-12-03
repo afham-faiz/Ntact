@@ -47,12 +47,19 @@ export interface StabiliserConfig {
  * Measured on synthetic sequences (tests/trackingFilter.test.ts): at 30 frames a
  * second a 1 Hz finger movement keeps more than 95% of its amplitude and trails by
  * under 40 ms, while frame-to-frame jitter on a still hand falls by more than half.
+ *
+ * `maxShapeSpeed` was 18 until 3 December 2026. At 18, a quick fist or a quick
+ * opening (the whole movement in 0.08 to 0.2 s, which people do) had its frames
+ * thrown away as jumps: 6 to 14 frames over four repetitions in the tracking lab's
+ * synthetic sequences (scripts/lab-synthetic.ts), shown on screen as the old hand
+ * being held and then snapping. At 45 none are. A glitch that moves the whole hand
+ * is still caught by `maxCentroidSpeed`.
  */
 export const DEFAULT_STABILISER: StabiliserConfig = {
   image: { minCutoff: 1.6, beta: 2.4, derivativeCutoff: 1.2 },
   world: { minCutoff: 1.6, beta: 2.4, derivativeCutoff: 1.2 },
   maxCentroidSpeed: 34,
-  maxShapeSpeed: 18,
+  maxShapeSpeed: 45,
   maxScaleRate: 7,
   rejectLimit: 3,
   holdMs: 300,

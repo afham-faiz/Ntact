@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { DeviceProvider } from './app/DeviceContext';
 import { ToastProvider } from './components/Toast';
@@ -22,6 +23,9 @@ import { TestScreen } from './features/patient/TestScreen';
 import { TodayScreen } from './features/patient/TodayScreen';
 import { WeeklyCheckInScreen } from './features/patient/WeeklyCheckInScreen';
 
+/** Development server only: Vite drops this import from a build. */
+const TrackingLab = import.meta.env.DEV ? lazy(() => import('./lab/TrackingLab').then((module) => ({ default: module.TrackingLab }))) : null;
+
 function NotFound() {
   return (
     <main className="grid min-h-dvh place-items-center bg-canvas px-6 text-center">
@@ -44,6 +48,16 @@ export function App() {
           <Route path="/" element={<Navigate to="/demo" replace />} />
           <Route path="/demo" element={<DemoPage />} />
           <Route path="/present" element={<PresentPage />} />
+          {TrackingLab ? (
+            <Route
+              path="/lab/tracking"
+              element={
+                <Suspense fallback={null}>
+                  <TrackingLab />
+                </Suspense>
+              }
+            />
+          ) : null}
 
           <Route element={<PatientFrame />}>
             <Route path="/onboarding" element={<OnboardingScreen />} />
