@@ -75,6 +75,56 @@ export function applyPose(rig: Rig, pose: HandPose3D) {
   turn(thumb, 2, FLEX * pose.thumb.ip, X);
 }
 
+/** Metres the wrist is stretched into a forearm. */
+export const FOREARM = 0.1;
+
+/**
+ * The model stops about two centimetres past the wrist, cut off at a slant. This
+ * stretches that stump into a short forearm, so a hand can rise from the edge of a
+ * picture: the cut end moves `length` further out, out of view, and the skin just
+ * past the wrist crease stretches to meet it, widening a little as a forearm does.
+ * Only the wrist bone carries those vertices, so the forearm still moves with the hand.
+ * Changes `geometry` in place.
+ */
+export function extendForearm(geometry: THREE.BufferGeometry, length = FOREARM) {
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  // In the model's own space the fingers point along -Y, so the arm runs along +Y.
+  const from = 0.05; // the wrist crease
+  const to = 0.062; // just short of the slanted cut
+  let cx = 0;
+  let cz = 0;
+  let count = 0;
+  for (let v = 0; v < position.count; v += 1) {
+    if (position.getY(v) < from) continue;
+    cx += position.getX(v);
+    cz += position.getZ(v);
+    count += 1;
+  }
+  if (count === 0) return;
+  cx /= count;
+  cz /= count;
+  const n = new THREE.Vector3();
+  for (let v = 0; v < position.count; v += 1) {
+    const y = position.getY(v);
+    if (y <= from) continue;
+    const k = Math.min(1, (y - from) / (to - from));
+    const s = k * k * (3 - 2 * k);
+    const slope = (6 * k * (1 - k)) / (to - from);
+    const sx = 1 + 0.08 * s; // through the forearm, palm to back
+    const sz = 1 + 0.2 * s; // across it
+    position.setXYZ(v, cx + (position.getX(v) - cx) * sx, y + length * s, cz + (position.getZ(v) - cz) * sz);
+    if (normal) {
+      n.set(normal.getX(v) / sx, normal.getY(v) / (1 + length * slope), normal.getZ(v) / sz).normalize();
+      normal.setXYZ(v, n.x, n.y, n.z);
+    }
+  }
+  position.needsUpdate = true;
+  if (normal) normal.needsUpdate = true;
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+}
+
 /**
  * Vertex colours: `base` everywhere, `accent` on the highlighted digit, blended by how
  * much of each vertex that digit's bones carry so the edge is soft at the knuckle.

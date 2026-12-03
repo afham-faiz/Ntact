@@ -25,6 +25,10 @@ export interface Hand3DOptions {
   sway?: boolean;
   /** Turns side-on by this many degrees and back, slowly. */
   turn?: number;
+  /** Turns a little towards the mouse pointer. Off with reduced motion and on touch screens. */
+  follow?: boolean;
+  /** `hand` (the default) shows the hand to just past the wrist; `arm` shows a little forearm too. */
+  frame?: 'hand' | 'arm';
 }
 
 const HandCanvas = lazy(() => import('./HandCanvas').then((module) => ({ default: module.HandCanvas })));

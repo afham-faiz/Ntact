@@ -18,9 +18,9 @@ export interface FingerAngles {
 }
 
 export interface ThumbAngles {
-  /** Carpometacarpal: forwards out of the palm. */
+  /** Carpometacarpal, about the metacarpal's own X axis: positive swings the thumb in across the palm. */
   cmcFlex: number;
-  /** Carpometacarpal: across the palm towards the little finger. */
+  /** Carpometacarpal, about its own Y axis: positive draws the thumb back towards the palm, negative brings it out in front of bent fingers. */
   cmcAcross: number;
   mcp: number;
   ip: number;
@@ -40,14 +40,17 @@ function uniform(finger: FingerAngles, thumb: ThumbAngles): HandPose3D {
 /** The tendon-gliding positions, plus an open hand. */
 export const POSES: Record<PoseName, HandPose3D> = {
   open: uniform({ mcp: 0, pip: 0, dip: 0, spread: 1 }, { cmcFlex: 0, cmcAcross: 0, mcp: 0, ip: 0 }),
-  fist: uniform({ mcp: 85, pip: 100, dip: 60, spread: 0 }, { cmcFlex: 18, cmcAcross: 34, mcp: 38, ip: 48 }),
+  // The thumb wraps over the front of the index and middle fingers, as in a real fist, not into them.
+  fist: uniform({ mcp: 85, pip: 100, dip: 60, spread: 0 }, { cmcFlex: 25, cmcAcross: -30, mcp: 40, ip: 30 }),
   hook: uniform({ mcp: 0, pip: 95, dip: 65, spread: 0.3 }, { cmcFlex: 6, cmcAcross: 8, mcp: 10, ip: 10 }),
   tabletop: uniform({ mcp: 82, pip: 0, dip: 0, spread: 0.2 }, { cmcFlex: 8, cmcAcross: 12, mcp: 10, ip: 12 }),
   'straight-fist': uniform({ mcp: 85, pip: 95, dip: 0, spread: 0 }, { cmcFlex: 14, cmcAcross: 26, mcp: 30, ip: 30 }),
 };
 
-export function mixPoses(a: HandPose3D, b: HandPose3D, t: number): HandPose3D {
+/** `t` of the way from `a` to `b`; the thumb goes `thumbT` of the way, `t` unless given. */
+export function mixPoses(a: HandPose3D, b: HandPose3D, t: number, thumbT = t): HandPose3D {
   const m = (x: number, y: number) => x + (y - x) * t;
+  const n = (x: number, y: number) => x + (y - x) * thumbT;
   const fingers = {} as Record<LongFinger, FingerAngles>;
   for (const finger of LONG_FINGERS) {
     const p = a.fingers[finger];
@@ -56,7 +59,7 @@ export function mixPoses(a: HandPose3D, b: HandPose3D, t: number): HandPose3D {
   }
   return {
     fingers,
-    thumb: { cmcFlex: m(a.thumb.cmcFlex, b.thumb.cmcFlex), cmcAcross: m(a.thumb.cmcAcross, b.thumb.cmcAcross), mcp: m(a.thumb.mcp, b.thumb.mcp), ip: m(a.thumb.ip, b.thumb.ip) },
+    thumb: { cmcFlex: n(a.thumb.cmcFlex, b.thumb.cmcFlex), cmcAcross: n(a.thumb.cmcAcross, b.thumb.cmcAcross), mcp: n(a.thumb.mcp, b.thumb.mcp), ip: n(a.thumb.ip, b.thumb.ip) },
   };
 }
 
@@ -72,6 +75,20 @@ export const MOVE_SECONDS = 0.9;
 
 const smooth = (k: number) => k * k * (3 - 2 * k);
 
+function flexion(pose: HandPose3D) {
+  return LONG_FINGERS.reduce((sum, finger) => sum + pose.fingers[finger].mcp + pose.fingers[finger].pip + pose.fingers[finger].dip, 0);
+}
+
+/**
+ * How far through a move, `k` from 0 to 1, the fingers and the thumb are. Closing, the
+ * fingers curl first and the thumb wraps over them last; opening, the thumb lets go
+ * first. A hand closes this way, and the thumb never passes through a half-bent finger.
+ */
+export function moveProgress(k: number, closing: boolean): { fingers: number; thumb: number } {
+  const part = (from: number, to: number) => smooth(Math.min(1, Math.max(0, (k - from) / (to - from))));
+  return closing ? { fingers: part(0, 0.75), thumb: part(0.5, 1) } : { fingers: part(0.25, 1), thumb: part(0, 0.5) };
+}
+
 /** The pose `seconds` into a looping sequence. */
 export function poseAt(sequence: readonly PoseStep[], seconds: number): HandPose3D {
   if (sequence.length === 0) return POSES.open;
@@ -82,7 +99,10 @@ export function poseAt(sequence: readonly PoseStep[], seconds: number): HandPose
     const step = sequence[index];
     const from = POSES[sequence[(index - 1 + sequence.length) % sequence.length].pose];
     const to = POSES[step.pose];
-    if (time < MOVE_SECONDS) return mixPoses(from, to, smooth(time / MOVE_SECONDS));
+    if (time < MOVE_SECONDS) {
+      const progress = moveProgress(time / MOVE_SECONDS, flexion(to) > flexion(from));
+      return mixPoses(from, to, progress.fingers, progress.thumb);
+    }
     time -= MOVE_SECONDS;
     if (time < step.hold) return to;
     time -= step.hold;

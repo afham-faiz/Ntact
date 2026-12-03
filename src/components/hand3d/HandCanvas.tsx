@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Hand3DOptions } from './index';
 import { POSES, poseAt } from './poses';
-import { applyPose, rigOf, tint, type Rig } from './rig';
+import { applyPose, extendForearm, rigOf, tint, type Rig } from './rig';
 
 const MODEL_URL = `${import.meta.env.BASE_URL}models/hand/right.glb`;
 const PORCELAIN = '#F2F3F6';
@@ -19,7 +19,13 @@ let modelPromise: Promise<THREE.Object3D> | null = null;
 function loadModel(): Promise<THREE.Object3D> {
   modelPromise ??= new GLTFLoader()
     .loadAsync(MODEL_URL)
-    .then((gltf) => gltf.scene)
+    .then((gltf) => {
+      // Once, before any copies: every hand shares this geometry until it takes its own.
+      gltf.scene.traverse((object) => {
+        if ((object as THREE.SkinnedMesh).isSkinnedMesh) extendForearm((object as THREE.SkinnedMesh).geometry);
+      });
+      return gltf.scene;
+    })
     .catch((error: unknown) => {
       modelPromise = null;
       throw error;
@@ -31,7 +37,23 @@ function prefersReducedMotion() {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side = 'right', yaw = 0, sway = false, turn = 0 }: Hand3DOptions) {
+/** How far the hand turns towards the pointer, in degrees, once the pointer is `FOLLOW_REACH` of the window away. */
+const FOLLOW_YAW = 30;
+const FOLLOW_PITCH = 16;
+const FOLLOW_REACH = 0.4;
+
+/**
+ * What the camera keeps in view, in metres from the middle of the hand (a third of
+ * the way from the middle knuckle to the fingertip), fingers up. `hand` shows the
+ * hand to just past the wrist; `arm` adds a little forearm below it.
+ */
+const FRAMES = {
+  hand: { top: 0.1413, bottom: -0.0713, width: 0.2126 },
+  arm: { top: 0.13, bottom: -0.123, width: 0.24 },
+} as const;
+const HALF_FOV = THREE.MathUtils.degToRad(12);
+
+export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side = 'right', yaw = 0, sway = false, turn = 0, follow = false, frame: framing = 'hand' }: Hand3DOptions) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const sequenceKey = sequence ? JSON.stringify(sequence) : '';
@@ -50,7 +72,11 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
     let rig: Rig | null = null;
     let visible = true;
     const reduced = prefersReducedMotion();
-    const animated = !reduced && ((sequence?.length ?? 0) > 1 || sway || turn !== 0);
+    const following = follow && !reduced;
+    const animated = !reduced && ((sequence?.length ?? 0) > 1 || sway || turn !== 0 || following);
+    // Where the pointer asks the hand to look, and where it is looking now, eased towards it each frame.
+    const aim = { yaw: 0, pitch: 0 };
+    const look = { yaw: 0, pitch: 0 };
     const steps = sequence ?? [];
 
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -82,15 +108,18 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
     turner.add(upright);
     scene.add(mirror);
 
-    // Framed so the hand rises from the bottom edge and the cut end of the model's wrist stays out of view.
+    // Framed so the hand rises from the bottom edge, with the whole of `view` in sight however wide the space.
     const camera = new THREE.PerspectiveCamera(24, 1, 0.01, 10);
+    const view = FRAMES[framing];
     const resize = () => {
       const { width, height } = host.getBoundingClientRect();
       if (width === 0 || height === 0) return;
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
-      camera.position.set(0, 0.035, 0.5 / Math.min(1, camera.aspect));
-      camera.lookAt(0, 0.035, 0);
+      const middle = (view.top + view.bottom) / 2;
+      const distance = Math.max((view.top - view.bottom) / 2, view.width / 2 / camera.aspect) / Math.tan(HALF_FOV);
+      camera.position.set(0, middle, distance);
+      camera.lookAt(0, middle, 0);
       camera.updateProjectionMatrix();
       if (!animated) draw(performance.now());
     };
@@ -104,7 +133,10 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
       applyPose(rig, current);
       const swing = turn && !reduced ? (0.5 + 0.5 * Math.sin(seconds / 2.4)) * turn : 0;
       const drift = sway && !reduced ? Math.sin(seconds / 3.1) * 10 : 0;
-      turner.rotation.set(sway && !reduced ? Math.sin(seconds / 2.6) * 0.05 : 0, THREE.MathUtils.degToRad(yaw + drift - swing), 0);
+      look.yaw += (aim.yaw - look.yaw) * 0.08;
+      look.pitch += (aim.pitch - look.pitch) * 0.08;
+      const tilt = (sway && !reduced ? Math.sin(seconds / 2.6) * 0.05 : 0) + THREE.MathUtils.degToRad(look.pitch);
+      turner.rotation.set(tilt, THREE.MathUtils.degToRad(yaw + drift - swing + look.yaw), 0);
       renderer.render(scene, camera);
       if (animated && visible && !document.hidden) frame = requestAnimationFrame(draw);
     };
@@ -123,6 +155,16 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
         : null;
     watcher?.observe(host);
     document.addEventListener('visibilitychange', wake);
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      const box = host.getBoundingClientRect();
+      const x = (event.clientX - (box.left + box.width / 2)) / (window.innerWidth * FOLLOW_REACH);
+      const y = (event.clientY - (box.top + box.height / 2)) / (window.innerHeight * FOLLOW_REACH);
+      // A left hand is drawn mirrored, so it turns the other way to face the same point.
+      aim.yaw = Math.max(-1, Math.min(1, x)) * FOLLOW_YAW * (side === 'left' ? -1 : 1);
+      aim.pitch = Math.max(-1, Math.min(1, y)) * FOLLOW_PITCH;
+    };
+    if (following) window.addEventListener('pointermove', onPointer, { passive: true });
 
     loadModel()
       .then((source) => {
@@ -157,6 +199,7 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
       resizer?.disconnect();
       watcher?.disconnect();
       document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('pointermove', onPointer);
       if (rig) {
         rig.mesh.geometry.dispose();
         (rig.mesh.material as THREE.Material).dispose();
@@ -168,7 +211,7 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
       canvas.remove();
     };
     // `sequence` is compared by value through `sequenceKey`.
-  }, [pose, sequenceKey, highlight, side, yaw, sway, turn]);
+  }, [pose, sequenceKey, highlight, side, yaw, sway, turn, follow, framing]);
 
   return <div ref={hostRef} className="absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }} />;
 }

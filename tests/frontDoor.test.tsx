@@ -2,10 +2,10 @@
  * The /demo front door and the 3D hand's poses. The hand itself needs WebGL, which
  * jsdom does not have: there the figure keeps its label and draws nothing.
  */
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MOVE_SECONDS, POSES, digitBonePattern, mixPoses, poseAt } from '../src/components/hand3d/poses';
+import { MOVE_SECONDS, POSES, digitBonePattern, mixPoses, moveProgress, poseAt } from '../src/components/hand3d/poses';
 import { demoStore } from '../src/demo/store';
 import { FrontDoor } from '../src/features/front/FrontDoor';
 
@@ -50,6 +50,30 @@ describe('front door', () => {
     for (const figure of figures) expect(figure.getAttribute('aria-label')).toMatch(/Illustration\.$/);
   });
 
+  it('moves the bar out of the way while scrolling down, and brings it back on the way up', async () => {
+    render(
+      <MemoryRouter>
+        <FrontDoor />
+      </MemoryRouter>,
+    );
+    const bar = () => screen.getByRole('navigation', { name: 'Ntact' }).parentElement!;
+    const scrollTo = async (y: number) => {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+      window.dispatchEvent(new Event('scroll'));
+      await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+    };
+    expect(bar()).not.toHaveAttribute('data-hidden');
+    await scrollTo(400);
+    await scrollTo(800);
+    expect(bar()).toHaveAttribute('data-hidden');
+    await scrollTo(700);
+    expect(bar()).not.toHaveAttribute('data-hidden');
+    await scrollTo(900);
+    await scrollTo(40);
+    expect(bar()).not.toHaveAttribute('data-hidden');
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+
   it('shows the worklist from the prototype’s own patients, most urgent first', () => {
     render(
       <MemoryRouter>
@@ -76,11 +100,33 @@ describe('3D hand poses', () => {
     // Starts moving from the last pose (open, here) to the first.
     expect(poseAt(steps, MOVE_SECONDS + 0.5)).toEqual(POSES.open);
     const halfway = poseAt(steps, MOVE_SECONDS + 1 + MOVE_SECONDS / 2);
-    expect(halfway.fingers.index.pip).toBeCloseTo(POSES.fist.fingers.index.pip / 2, 5);
+    expect(halfway.fingers.index.pip).toBeGreaterThan(0);
+    expect(halfway.fingers.index.pip).toBeLessThan(POSES.fist.fingers.index.pip);
     expect(poseAt(steps, 2 * MOVE_SECONDS + 1.5)).toEqual(POSES.fist);
     // And loops.
     const period = 2 * MOVE_SECONDS + 2;
     expect(poseAt(steps, period + MOVE_SECONDS + 0.5)).toEqual(POSES.open);
+  });
+
+  it('closes the fingers before the thumb wraps over them, and lets the thumb go first when opening', () => {
+    for (const k of [0.2, 0.4, 0.6, 0.8]) {
+      const closing = moveProgress(k, true);
+      expect(closing.thumb).toBeLessThan(closing.fingers);
+      const opening = moveProgress(k, false);
+      expect(opening.thumb).toBeGreaterThan(opening.fingers);
+    }
+    // While the thumb is still well short of the fist, the fingers are nearly closed.
+    const closing = moveProgress(0.7, true);
+    expect(closing.thumb).toBeLessThan(0.4);
+    expect(closing.fingers).toBeGreaterThan(0.95);
+    // Opening from a fist, the thumb is clear before the fingers start to straighten.
+    const steps = [
+      { pose: 'fist', hold: 1 },
+      { pose: 'open', hold: 1 },
+    ] as const;
+    const early = poseAt(steps, MOVE_SECONDS + 1 + MOVE_SECONDS * 0.25);
+    expect(early.fingers.index.pip).toBeCloseTo(POSES.fist.fingers.index.pip, 5);
+    expect(Math.abs(early.thumb.mcp)).toBeLessThan(POSES.fist.thumb.mcp);
   });
 
   it('mixes joint by joint', () => {

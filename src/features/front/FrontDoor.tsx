@@ -23,16 +23,18 @@ const SOFT = '#5A6479';
 const FAINT = '#8A93A6';
 const GOLD = '#ECB424';
 const HAIR = 'rgba(20, 33, 61, 0.1)';
+/** The cool tint behind white things, so a white phone or card never sits on white. */
+const TINT = 'linear-gradient(180deg, #EEF2F8 0%, #E8EDF5 100%)';
 
 const WASH_LAYERS = [
-  'radial-gradient(55% 60% at 12% 0%, #E2EAFA 0%, rgba(226, 234, 250, 0) 70%)',
-  'radial-gradient(50% 55% at 92% 6%, #FBEFD3 0%, rgba(251, 239, 211, 0) 70%)',
+  'radial-gradient(55% 60% at 12% 0%, #D9E3F7 0%, rgba(217, 227, 247, 0) 70%)',
+  'radial-gradient(50% 55% at 92% 6%, #FAEAC4 0%, rgba(250, 234, 196, 0) 70%)',
 ];
 const WASH_UP: CSSProperties = {
   background: [
-    'radial-gradient(55% 70% at 12% 100%, #E2EAFA 0%, rgba(226, 234, 250, 0) 70%)',
-    'radial-gradient(50% 65% at 90% 100%, #FBEFD3 0%, rgba(251, 239, 211, 0) 70%)',
-    'linear-gradient(0deg, #F6F8FC 0%, #FFFFFF 90%)',
+    'radial-gradient(60% 80% at 10% 100%, #D7E2F6 0%, rgba(215, 226, 246, 0) 70%)',
+    'radial-gradient(55% 75% at 92% 100%, #F9E8BF 0%, rgba(249, 232, 191, 0) 70%)',
+    'linear-gradient(0deg, #EEF2F8 0%, #FFFFFF 90%)',
   ].join(', '),
 };
 const WASH: CSSProperties = {
@@ -135,6 +137,26 @@ function Reveal({ children, className, delay = 0 }: { children: ReactNode; class
   );
 }
 
+/** An in-page link that glides to its section instead of jumping. */
+function Jump({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
+  return (
+    <a
+      href={`#${to}`}
+      className={className}
+      onClick={(event) => {
+        const target = document.getElementById(to);
+        if (!target) return;
+        event.preventDefault();
+        const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+        window.history.replaceState(null, '', `#${to}`);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 function Eyebrow({ children }: { children: ReactNode }) {
   return (
     <p className="flex items-center gap-2 text-[14px] font-semibold text-[#14213D]">
@@ -145,9 +167,9 @@ function Eyebrow({ children }: { children: ReactNode }) {
 }
 
 /** One "how it works" row: words on one side, a composed picture on the other. */
-function Feature({ id, eyebrow, title, children, link, picture, flip = false }: { id: string; eyebrow: string; title: ReactNode; children: ReactNode; link: ReactNode; picture: ReactNode; flip?: boolean }) {
+function Feature({ id, eyebrow, title, children, link, picture, flip = false, tinted = false }: { id: string; eyebrow: string; title: ReactNode; children: ReactNode; link: ReactNode; picture: ReactNode; flip?: boolean; tinted?: boolean }) {
   return (
-    <section id={id} className="scroll-mt-28">
+    <section id={id} className="scroll-mt-20" style={tinted ? { background: TINT } : undefined}>
       <div className={cx('mx-auto grid max-w-[1200px] items-center gap-x-20 gap-y-10 px-6 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]', flip && 'lg:[&>*:first-child]:order-2')}>
         <Reveal>
           <Eyebrow>{eyebrow}</Eyebrow>
@@ -180,22 +202,71 @@ function PhoneFrame({ children, className }: { children: ReactNode; className?: 
 
 // ---------- Sections ----------
 
+/**
+ * Whether the bar should step out of the way: hidden while the reader scrolls down
+ * through the page, back as soon as they scroll up, and always shown near the top.
+ */
+function useBarHidden() {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let down = 0;
+    let up = 0;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const delta = y - last;
+      last = y;
+      if (y < 120) {
+        down = 0;
+        setHidden(false);
+      } else if (delta > 0) {
+        down += delta;
+        up = 0;
+        if (down > 16) setHidden(true);
+      } else if (delta < 0) {
+        up -= delta;
+        down = 0;
+        if (up > 16) setHidden(false);
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+  return hidden;
+}
+
 function Bar() {
+  const hidden = useBarHidden();
   return (
-    <div className="fixed inset-x-0 top-4 z-40 px-6">
+    // Tabbing into the bar brings it back even while it is out of the way.
+    <div
+      className={cx(
+        'fixed inset-x-0 top-4 z-40 px-6 transition-transform duration-300 ease-out focus-within:translate-y-0 motion-reduce:transition-none',
+        hidden && '-translate-y-[calc(100%+24px)]',
+      )}
+      data-hidden={hidden || undefined}
+    >
       <nav
         className="mx-auto flex h-14 max-w-[1200px] items-center justify-between rounded-[14px] bg-white pl-5 pr-2 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-16px_rgba(20,33,61,0.3)]"
         aria-label="Ntact"
       >
-        <a href="#top" className="flex items-center gap-2 text-[17px] font-bold tracking-[-0.02em] text-[#14213D]">
+        <Jump to="top" className="flex items-center gap-2 text-[17px] font-bold tracking-[-0.02em] text-[#14213D]">
           <BridgeMark />
           Ntact
-        </a>
+        </Jump>
         <div className="hidden items-center gap-7 text-[14px] font-semibold text-[#14213D] md:flex">
-          <a href="#how" className="hover:opacity-70">How it works</a>
-          <a href="#test" className="hover:opacity-70">Sensation test</a>
-          <a href="#movement" className="hover:opacity-70">Movement</a>
-          <a href="#clinicians" className="hover:opacity-70">Clinicians</a>
+          <Jump to="how" className="hover:opacity-70">How it works</Jump>
+          <Jump to="test" className="hover:opacity-70">Sensation test</Jump>
+          <Jump to="movement" className="hover:opacity-70">Movement</Jump>
+          <Jump to="clinicians" className="hover:opacity-70">Clinicians</Jump>
         </div>
         <div className="flex items-center gap-2">
           <Link to="/present" className="hidden px-3 text-[14px] font-semibold text-[#14213D] hover:opacity-70 sm:block">
@@ -211,8 +282,13 @@ function Bar() {
 function Hero() {
   return (
     <header id="top" className="relative overflow-hidden" style={WASH}>
-      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[430px] size-[980px] -translate-x-1/2 rounded-full border" style={{ borderColor: 'rgba(20,33,61,0.06)' }} />
-      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[300px] size-[1400px] -translate-x-1/2 rounded-full border" style={{ borderColor: 'rgba(20,33,61,0.045)' }} />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-[500px] size-[760px] -translate-x-1/2 rounded-full"
+        style={{ background: 'radial-gradient(circle at 50% 18%, #DCE5F3 0%, #C9D5E9 55%, #B9C8E1 100%)', boxShadow: '0 0 0 60px rgba(201,213,233,0.28), 0 0 0 140px rgba(201,213,233,0.14)' }}
+      />
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[400px] size-[1060px] -translate-x-1/2 rounded-full border" style={{ borderColor: 'rgba(20,33,61,0.07)' }} />
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[260px] size-[1480px] -translate-x-1/2 rounded-full border" style={{ borderColor: 'rgba(20,33,61,0.05)' }} />
 
       <div className="relative mx-auto max-w-[1200px] px-6 pt-[122px] text-center">
         <h1 className="hero-in font-display text-[70px] font-normal leading-[1.06] tracking-[-0.015em] text-[#14213D]">
@@ -230,11 +306,13 @@ function Hero() {
         </div>
       </div>
 
-      <div className="relative mx-auto mt-2 h-[520px] max-w-[1200px] px-6">
+      <div className="relative mx-auto mt-2 h-[600px] max-w-[1200px] px-6">
         <Hand3D
-          className="mx-auto h-full w-full max-w-[720px] [mask-image:linear-gradient(to_bottom,black_78%,transparent_100%)]"
+          className="mx-auto h-full w-full max-w-[720px]"
           sequence={HERO_MOVES}
+          frame="arm"
           sway
+          follow
           label="A hand opening, closing into a fist, opening, bending into a hook and a tabletop, the index finger in gold"
         />
         <Chip className="left-[4%] top-[96px] hidden w-[218px] lg:block" reach="right">
@@ -259,6 +337,7 @@ function Hero() {
           </div>
         </Chip>
       </div>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[110px]" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.85) 60%, #FFFFFF 100%)' }} />
       <p className="absolute bottom-5 right-6 text-[12.5px] lg:right-[max(24px,calc((100vw-1200px)/2+24px))]" style={{ color: FAINT }}>
         Values on this page are illustrative.
       </p>
@@ -425,16 +504,19 @@ function Principles() {
     ['A research prototype', 'Everything here uses fictional patients. There is no server and no real patient data, and nothing here is a diagnosis.'],
   ];
   return (
-    <section className="border-t px-6 py-28" style={{ borderColor: HAIR }}>
+    <section className="px-6 py-28 text-white" style={{ background: 'linear-gradient(180deg, #14213D 0%, #101B33 100%)' }}>
       <Reveal className="mx-auto max-w-[1200px]">
-        <h2 className="mx-auto max-w-[22ch] text-center font-display text-[48px] font-normal leading-[1.12] tracking-[-0.01em] text-[#14213D]">
+        <h2 className="mx-auto max-w-[22ch] text-center font-display text-[48px] font-normal leading-[1.12] tracking-[-0.01em] text-white">
           Built to support clinical judgement, not to replace it.
         </h2>
-        <div className="mt-14 grid gap-y-8 md:grid-cols-3 md:divide-x" style={{ borderColor: HAIR }}>
+        <div className="mt-14 grid gap-y-8 md:grid-cols-3 md:divide-x" style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
           {notes.map(([title, text]) => (
-            <div key={title} className="px-8 first:pl-0 last:pr-0 md:text-left" style={{ borderColor: HAIR }}>
-              <p className="text-[16px] font-semibold text-[#14213D]">{title}</p>
-              <p className="mt-2 text-[15px] leading-[25px]" style={{ color: SOFT }}>{text}</p>
+            <div key={title} className="px-8 first:pl-0 last:pr-0 md:text-left" style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
+              <p className="flex items-center gap-2 text-[16px] font-semibold text-white">
+                <span className="size-1.5 rounded-full" style={{ background: GOLD }} aria-hidden="true" />
+                {title}
+              </p>
+              <p className="mt-2 text-[15px] leading-[25px] text-[#B9C3DA]">{text}</p>
             </div>
           ))}
         </div>
@@ -493,6 +575,7 @@ export function FrontDoor() {
           link={<More to="/patient/test">Open the test</More>}
           picture={<TestPicture />}
           flip
+          tinted
         >
           <p>Your fingertip rests on a small disc. After a moment of quiet it buzzes, very gently at first and a little stronger every few seconds, and you tap I Feel It as soon as you feel it.</p>
           <p>The screen never shows the level, so what you see cannot lead the answer. The level you felt goes to your clinician, day by day.</p>
@@ -514,6 +597,7 @@ export function FrontDoor() {
           link={<More to="/clinician">Open the clinician portal</More>}
           picture={<ClinicianPicture />}
           flip
+          tinted
         >
           <p>A worklist ordered by review status. Each record shows why it is flagged, with the test results, the movement estimates and the check-ins behind it.</p>
           <p>The rules that raise a flag are provisional, and set by the clinical team.</p>
@@ -522,11 +606,10 @@ export function FrontDoor() {
         <WaysIn />
       </main>
       <footer className="border-t px-6 py-8" style={{ borderColor: HAIR }}>
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 text-[13px]" style={{ color: FAINT }}>
+        <div className="mx-auto flex max-w-[1200px] items-center text-[13px]">
           <span className="flex items-center gap-2 font-semibold text-[#14213D]">
             <BridgeMark className="!h-4 !w-6" /> Ntact research prototype
           </span>
-          <span>Fictional patients. 3D hand: the WebXR generic hand, MIT licence.</span>
         </div>
       </footer>
     </div>
