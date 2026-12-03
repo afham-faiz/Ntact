@@ -25,6 +25,7 @@ import { WeeklyCheckInScreen } from './features/patient/WeeklyCheckInScreen';
 
 /** Development server only: Vite drops this import from a build. */
 const TrackingLab = import.meta.env.DEV ? lazy(() => import('./lab/TrackingLab').then((module) => ({ default: module.TrackingLab }))) : null;
+const DesignBoard = import.meta.env.DEV ? lazy(() => import('./lab/design/DesignBoard').then((module) => ({ default: module.DesignBoard }))) : null;
 
 function NotFound() {
   return (
@@ -54,6 +55,16 @@ export function App() {
               element={
                 <Suspense fallback={null}>
                   <TrackingLab />
+                </Suspense>
+              }
+            />
+          ) : null}
+          {DesignBoard ? (
+            <Route
+              path="/lab/design"
+              element={
+                <Suspense fallback={null}>
+                  <DesignBoard />
                 </Suspense>
               }
             />
