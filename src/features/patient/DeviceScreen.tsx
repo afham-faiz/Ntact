@@ -200,7 +200,7 @@ export function DeviceScreen() {
             { to: '/patient/help', label: 'Help: where things are, and what to do if something isn’t working' },
             { to: '/onboarding', label: 'Replay the introduction' },
             { to: '/clinician', label: 'Open the clinician dashboard' },
-            { to: '/demo', label: 'Demo controls' },
+            { to: '/demo/controls', label: 'Demo controls' },
           ].map((link) => (
             <Link key={link.to} to={link.to} className="flex min-h-12 items-center justify-between gap-3 py-2.5 text-[14.5px] font-semibold text-ink">
               {link.label}

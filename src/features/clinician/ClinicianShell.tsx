@@ -63,7 +63,7 @@ export function ClinicianShell() {
           <ul className="mt-1 flex gap-1 lg:flex-col">
             {[
               { to: '/patient', label: 'Patient app' },
-              { to: '/demo', label: 'Demo controls' },
+              { to: '/demo/controls', label: 'Demo controls' },
             ].map((link) => (
               <li key={link.to}>
                 <Link

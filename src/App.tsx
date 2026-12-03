@@ -8,6 +8,7 @@ import { PatientRecordPage } from './features/clinician/PatientRecordPage';
 import { ReviewsPage } from './features/clinician/ReviewsPage';
 import { RulesPage } from './features/clinician/RulesPage';
 import { DemoPage } from './features/demo/DemoPage';
+import { FrontDoor } from './features/front/FrontDoor';
 import { WorklistPage } from './features/clinician/WorklistPage';
 import { AssistScreen } from './features/patient/AssistScreen';
 import { CheckInScreen } from './features/patient/CheckInScreen';
@@ -32,9 +33,9 @@ function NotFound() {
     <main className="grid min-h-dvh place-items-center bg-canvas px-6 text-center">
       <div>
         <h1 className="display text-[28px] leading-9 text-ink">That page isn’t part of the prototype.</h1>
-        <p className="mt-2 text-[15px] leading-6 text-ink-soft">Start from the demo controls to open the patient app or the clinician portal.</p>
+        <p className="mt-2 text-[15px] leading-6 text-ink-soft">Start from the front door to open the patient app or the clinician portal.</p>
         <Link to="/demo" className="btn-primary mt-5 inline-flex min-h-12 items-center rounded-[12px] px-5 text-[15px] font-semibold text-white shadow-button">
-          Open demo controls
+          Go to the front door
         </Link>
       </div>
     </main>
@@ -47,7 +48,8 @@ export function App() {
       <ToastProvider>
         <Routes>
           <Route path="/" element={<Navigate to="/demo" replace />} />
-          <Route path="/demo" element={<DemoPage />} />
+          <Route path="/demo" element={<FrontDoor />} />
+          <Route path="/demo/controls" element={<DemoPage />} />
           <Route path="/present" element={<PresentPage />} />
           {TrackingLab ? (
             <Route

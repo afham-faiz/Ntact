@@ -70,7 +70,9 @@ export function DemoPage() {
     <div className="ground-wide min-h-dvh text-ink">
       <header className="on-dark surface-test text-white">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-baseline justify-between gap-4 px-6 py-5 lg:px-10">
-          <span className="text-[19px] font-bold tracking-[-0.03em]">Ntact</span>
+          <Link to="/demo" className="text-[19px] font-bold tracking-[-0.03em]" aria-label="Ntact: back to the front door">
+            Ntact
+          </Link>
           <span className="text-[13.5px] text-mist">Demo controls. Not part of the product.</span>
         </div>
       </header>

@@ -121,7 +121,7 @@ export function PatientFrame() {
           </p>
           <div className="mt-6 flex flex-col gap-2">
             <Link
-              to="/demo"
+              to="/demo/controls"
               className="glass inline-flex min-h-11 items-center justify-between rounded-[14px] px-4 text-[14px] font-semibold text-ink hover:bg-white"
             >
               Demo controls
@@ -300,7 +300,7 @@ export function PatientTabs() {
 const SWITCH_LINKS = [
   { to: '/clinician', title: 'Clinician portal', note: 'The therapist’s view: worklist and records' },
   { to: '/patient', title: 'Patient app', note: 'Back to the home screen' },
-  { to: '/demo', title: 'Demo controls', note: 'Scenarios, reset and the guided demo' },
+  { to: '/demo/controls', title: 'Demo controls', note: 'Scenarios, reset and the guided demo' },
   { to: '/onboarding', title: 'Introduction', note: 'Replay the three-step welcome' },
 ];
 

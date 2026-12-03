@@ -1,0 +1,42 @@
+/**
+ * A porcelain 3D hand, bent at its real joints, with the assessed digit in gold.
+ *
+ * The model is the WebXR generic hand (MIT, see public/models/hand/LICENSE.md).
+ * three.js loads only when a page shows one of these. Without WebGL the space
+ * stays empty and the label still describes the figure. With reduced motion the
+ * hand holds its first pose.
+ */
+import { lazy, Suspense } from 'react';
+import type { Finger, Hand } from '../../domain/types';
+import { cx } from '../ui';
+import type { PoseName, PoseStep } from './poses';
+
+export interface Hand3DOptions {
+  /** A still pose. Ignored when `sequence` is given. */
+  pose?: PoseName;
+  /** A looping animation through these poses. */
+  sequence?: readonly PoseStep[];
+  /** The digit drawn in gold; `null` for none. */
+  highlight?: Finger | null;
+  side?: Hand;
+  /** Degrees about the vertical axis: 0 palm to camera, -80 a right hand's little-finger side. */
+  yaw?: number;
+  /** A slow, small drift, so a still hand feels alive. */
+  sway?: boolean;
+  /** Turns side-on by this many degrees and back, slowly. */
+  turn?: number;
+}
+
+const HandCanvas = lazy(() => import('./HandCanvas').then((module) => ({ default: module.HandCanvas })));
+
+export function Hand3D({ label, className, ...options }: Hand3DOptions & { label: string; className?: string }) {
+  return (
+    <div role="img" aria-label={`${label}. Illustration.`} className={cx(/\b(absolute|fixed|sticky)\b/.test(className ?? '') ? null : 'relative', className)}>
+      <Suspense fallback={null}>
+        <HandCanvas {...options} />
+      </Suspense>
+    </div>
+  );
+}
+
+export type { PoseName, PoseStep } from './poses';

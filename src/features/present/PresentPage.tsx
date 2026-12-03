@@ -265,7 +265,7 @@ export function PresentPage() {
     <div ref={root} className="ground-wide flex h-dvh flex-col overflow-hidden text-ink">
       {/* Section bar */}
       <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 px-4 pt-3 lg:px-8">
-        <Link to="/demo" className="text-[19px] font-bold tracking-[-0.03em] text-ink" aria-label="Ntact: back to the demo controls">
+        <Link to="/demo" className="text-[19px] font-bold tracking-[-0.03em] text-ink" aria-label="Ntact: back to the front door">
           Ntact
         </Link>
         <nav aria-label="Sections of the demonstration" className="no-scrollbar order-3 w-full overflow-x-auto lg:order-none lg:w-auto lg:flex-1">
