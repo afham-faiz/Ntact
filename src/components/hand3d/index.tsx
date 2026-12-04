@@ -25,7 +25,7 @@ export interface Hand3DOptions {
   sway?: boolean;
   /** Turns side-on by this many degrees and back, slowly. */
   turn?: number;
-  /** Turns a little towards the mouse pointer. Off with reduced motion and on touch screens. */
+  /** Turns a little towards the mouse pointer, on a screen at least 1024 px wide. Off with reduced motion, on touch screens and on phones. */
   follow?: boolean;
   /** `hand` (the default) shows the hand to just past the wrist; `arm` shows a little forearm too. */
   frame?: 'hand' | 'arm';

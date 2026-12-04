@@ -41,10 +41,11 @@ function Head({ title, note, action }: { title: string; note?: ReactNode; action
 /** The record is split three ways so one screen never holds everything at once. */
 type RecordTab = 'overview' | 'results' | 'movement';
 
-const RECORD_TABS: { value: RecordTab; label: string }[] = [
+// On a phone the longer names are cut short, so the three tabs fit on one line.
+const RECORD_TABS: { value: RecordTab; label: ReactNode }[] = [
   { value: 'overview', label: 'Overview' },
-  { value: 'results', label: 'Test results' },
-  { value: 'movement', label: 'Movement and check-ins' },
+  { value: 'results', label: <><span className="max-sm:hidden">Test results</span><span className="sm:hidden">Tests</span></> },
+  { value: 'movement', label: <><span className="max-sm:hidden">Movement and check-ins</span><span className="sm:hidden">Movement, check-ins</span></> },
 ];
 
 function Ratio({ label, done, total }: { label: string; done: number; total: number }) {

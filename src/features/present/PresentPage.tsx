@@ -96,7 +96,7 @@ function pageOf(pages: readonly { id: string }[], path: string): string | null {
 /** A row of pills, one of them chosen. */
 function Choices<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { id: T; title: string }[]; value: T | null; onChange(id: T): void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-full bg-white p-1 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-18px_rgba(20,33,61,0.3)]">
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-full max-md:flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] bg-white p-1 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-18px_rgba(20,33,61,0.3)]">
       {options.map((option) => (
         <button
           key={option.id}
@@ -104,7 +104,7 @@ function Choices<T extends string>({ label, options, value, onChange }: { label:
           role="radio"
           aria-checked={value === option.id}
           onClick={() => onChange(option.id)}
-          className={cx('h-9 rounded-full px-4 text-[14px] font-semibold transition-colors', value === option.id ? 'bg-[#14213D] text-white' : 'text-[#14213D] hover:bg-[#F1F4F8]')}
+          className={cx('h-9 rounded-full px-4 text-[14px] font-semibold transition-colors max-md:shrink-0 max-md:whitespace-nowrap max-md:px-3.5', value === option.id ? 'bg-[#14213D] text-white' : 'text-[#14213D] hover:bg-[#F1F4F8]')}
         >
           {option.title}
         </button>
@@ -187,8 +187,8 @@ const FIT = {
 
 function IntroSection() {
   return (
-    <div className="mx-auto grid h-full max-w-[1320px] grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-10 px-8">
-      <div className="hero-in flex min-h-0 flex-col justify-center pb-6 pt-[88px]">
+    <div className="mx-auto grid h-full max-w-[1320px] grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-10 px-8 max-md:h-auto max-md:grid-cols-1 max-md:gap-0 max-md:px-5">
+      <div className="hero-in flex min-h-0 flex-col justify-center pb-6 pt-[88px] max-md:pb-2 max-md:pt-[92px]">
         <Eyebrow>Research prototype</Eyebrow>
         <Title as="h1" className="mt-[2.2vh] max-w-[17ch] !leading-[1.06]" size={FIT.title}>
           Recovery after a fingertip nerve injury, followed at home.
@@ -197,9 +197,9 @@ function IntroSection() {
           A fingertip wearable and an app. Three short things at home, each doing one job, and one view for the clinician looking after
           you.
         </p>
-        <ol className="mt-[3.6vh] grid max-w-[640px] grid-cols-2 gap-x-8">
+        <ol className="mt-[3.6vh] grid max-w-[640px] grid-cols-2 gap-x-8 max-md:mt-6 max-md:grid-cols-1">
           {PARTS.map(([title, line], index) => (
-            <li key={title} className="border-t py-[1.6vh]" style={{ borderColor: HAIR }}>
+            <li key={title} className="border-t py-[1.6vh] max-md:py-3" style={{ borderColor: HAIR }}>
               <span className="nums block text-[12.5px] font-semibold" style={{ color: FAINT }}>0{index + 1}</span>
               <span className="mt-1 block text-[15.5px] font-semibold leading-6" style={{ color: INK }}>{title}</span>
               <span className="block text-[14px] leading-[21px]" style={{ color: SOFT }}>{line}</span>
@@ -210,23 +210,23 @@ function IntroSection() {
           Research prototype, not a medical device. Fictional patients. Camera angles are estimates.
         </p>
       </div>
-      <div className="relative min-h-0">
+      <div className="relative min-h-0 max-md:-mx-5 max-md:h-[400px] max-md:overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-[44%] aspect-square w-[min(620px,100%)] -translate-x-1/2 rounded-full"
+          className="pointer-events-none absolute left-1/2 top-[44%] aspect-square w-[min(620px,100%)] max-md:top-[22%] max-md:w-[340px] -translate-x-1/2 rounded-full"
           style={{ background: 'radial-gradient(circle at 50% 18%, #DCE5F3 0%, #C9D5E9 55%, #B9C8E1 100%)', boxShadow: '0 0 0 50px rgba(201,213,233,0.28), 0 0 0 120px rgba(201,213,233,0.14)' }}
         />
         <Hand3D
-          className="absolute inset-x-0 bottom-0 top-[76px]"
+          className="absolute inset-x-0 bottom-0 top-[76px] max-md:top-4"
           sequence={HERO_MOVES}
           frame="arm"
           sway
           follow
           label="A hand opening, closing into a fist, opening, bending into a hook and a tabletop, the index finger in gold"
         />
-        <div className="absolute right-0 top-[18%] w-[188px] rounded-[14px] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-14px_rgba(20,33,61,0.28)]">
+        <div className="absolute right-0 top-[18%] w-[188px] rounded-[14px] max-md:right-4 max-md:top-6 max-md:w-[150px] max-md:px-3.5 max-md:py-2.5 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-14px_rgba(20,33,61,0.28)]">
           <p className="text-[12px] font-semibold leading-4" style={{ color: FAINT }}>Index finger, middle joint</p>
-          <p className="nums mt-0.5 font-display text-[34px] leading-[40px]" style={{ color: INK }}>88°</p>
+          <p className="nums mt-0.5 font-display text-[34px] leading-[40px] max-md:text-[28px] max-md:leading-[34px]" style={{ color: INK }}>88°</p>
           <p className="text-[12px]" style={{ color: FAINT }}>Camera estimate, illustrative</p>
         </div>
       </div>
@@ -316,8 +316,8 @@ function AppSection() {
     if (current) setShown(current);
   }, [current]);
   return (
-    <div className="mx-auto flex h-full max-w-[1320px] items-center justify-center gap-[clamp(40px,6vw,96px)] px-8 pb-6 pt-24">
-      <div className="relative shrink-0 rounded-[48px] bg-[#0C1528] p-[10px] shadow-[0_40px_80px_-36px_rgba(20,33,61,0.55)]" style={{ height: 'min(780px, calc(100dvh - 128px))', width: 395 }}>
+    <div className="mx-auto flex h-full max-w-[1320px] items-center justify-center gap-[clamp(40px,6vw,96px)] px-8 pb-6 pt-24 max-md:h-auto max-md:flex-col max-md:items-stretch max-md:gap-0 max-md:px-4 max-md:pt-[88px]">
+      <div className="relative shrink-0 rounded-[48px] bg-[#0C1528] p-[10px] shadow-[0_40px_80px_-36px_rgba(20,33,61,0.55)] max-md:order-1 max-md:mx-auto max-md:mt-6 max-md:!h-[min(740px,calc(100dvh-150px))] max-md:!w-full max-md:max-w-[395px] max-md:rounded-[44px]" style={{ height: 'min(780px, calc(100dvh - 128px))', width: 395 }}>
         <iframe
           ref={app.ref}
           src={app.src}
@@ -327,7 +327,7 @@ function AppSection() {
           className="block size-full rounded-[38px] bg-white"
         />
       </div>
-      <div className="hero-in min-w-0 max-w-[520px]">
+      <div className="hero-in min-w-0 max-w-[520px] max-md:contents">
         <Eyebrow>The app</Eyebrow>
         <Title className="mt-4 text-[clamp(34px,3.4vw,48px)]">A few minutes a day, at home.</Title>
         <p className="mt-4 text-[16.5px] leading-[27px]" style={{ color: SOFT }}>
@@ -337,7 +337,7 @@ function AppSection() {
         <div className="mt-6">
           <Choices label="Show in the phone" options={APP_PAGES} value={chosen} onChange={app.go} />
         </div>
-        <section key={shown.id} className="dialog-in mt-6 rounded-[20px] bg-white px-6 py-5 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-18px_rgba(20,33,61,0.28)]" aria-label={shown.heading}>
+        <section key={shown.id} className="dialog-in mt-6 rounded-[20px] bg-white px-6 py-5 max-md:order-2 max-md:px-5 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-18px_rgba(20,33,61,0.28)]" aria-label={shown.heading}>
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em]" style={{ color: FAINT }}>{shown.heading}</p>
           <ol className="mt-3 space-y-2.5">
             {shown.steps.map((step, index) => (
@@ -369,15 +369,16 @@ function MovementSection({ backup, round, onUseBackup, onDone }: { backup: boole
   const [mode, setMode] = useState<Mode>('live');
   const freeRecording = useMemo(() => (backup ? syntheticFreeTracking(patient.hand) : null), [backup, patient.hand]);
   return (
-    <div className="mx-auto flex h-full max-w-[1320px] flex-col px-8 pb-6 pt-[92px]">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-4">
+    <div className="mx-auto flex h-full max-w-[1320px] flex-col px-8 pb-6 pt-[92px] max-md:h-auto max-md:px-3 max-md:pb-3 max-md:pt-[84px]">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-4 max-md:flex-col max-md:flex-nowrap max-md:items-stretch max-md:px-2 max-md:pb-3">
         <div>
           <Eyebrow>Movement</Eyebrow>
           <Title className="mt-2 text-[clamp(28px,2.6vw,38px)]">The camera follows the fingers.</Title>
         </div>
         <Choices<Mode> label="What to show" options={MODES} value={mode} onChange={(id) => setMode(id)} />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col">
+      {/* On a phone the part scrolls, and the picture and read-out get about a screen to themselves. */}
+      <div className="flex min-h-0 flex-1 flex-col max-md:min-h-[calc(100dvh-110px)] max-md:flex-none">
         {mode === 'live' ? (
           <Runner
             key={`live-${round}-${backup ? 'replay' : 'camera'}`}
@@ -422,8 +423,8 @@ function GradeMark({ grade }: { grade: 'direct' | 'inferred' | 'unavailable' }) 
 
 function ResultsSection({ latest, previous, onRun }: { latest: AssessmentSession | null; previous: AssessmentSession | null; onRun(): void }) {
   return (
-    <div className="mx-auto grid h-full max-w-[1320px] grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-[clamp(32px,5vw,80px)] px-8 pb-6 pt-[100px]">
-      <div className="hero-in min-h-0">
+    <div className="mx-auto grid h-full max-w-[1320px] grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-[clamp(32px,5vw,80px)] px-8 pb-6 pt-[100px] max-md:h-auto max-md:grid-cols-1 max-md:gap-8 max-md:px-4 max-md:pt-[92px]">
+      <div className="hero-in min-h-0 max-md:px-1">
         <Eyebrow>Results</Eyebrow>
         <Title as="h1" className="mt-4 text-[clamp(32px,3vw,44px)]">{latest ? `${DEFINITIONS[latest.assessmentId].title}: what was captured` : 'Nothing captured yet'}</Title>
         <p className="mt-4 text-[16px] leading-[26px]" style={{ color: SOFT }}>
@@ -442,12 +443,12 @@ function ResultsSection({ latest, previous, onRun }: { latest: AssessmentSession
           ))}
         </dl>
       </div>
-      <div className="quiet-scroll min-h-0 overflow-y-auto pb-4 pr-1">
+      <div className="quiet-scroll min-h-0 overflow-y-auto pb-4 pr-1 max-md:overflow-visible max-md:pr-0">
         {latest ? (
           <SessionReport session={latest} previous={previous} tone="light" audience="clinical" />
         ) : (
           <div className="grid h-full place-items-center">
-            <div className="max-w-[420px] rounded-[24px] bg-white px-8 py-8 text-center shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-18px_rgba(20,33,61,0.28)]">
+            <div className="max-w-[420px] rounded-[24px] bg-white px-8 py-8 text-center max-md:px-6 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-18px_rgba(20,33,61,0.28)]">
               <p className="font-display text-[26px] leading-[1.2]" style={{ color: INK }}>Run an assessment first.</p>
               <p className="mt-3 text-[15px] leading-[23px]" style={{ color: SOFT }}>
                 A result is shown here only once one has actually been captured: nothing here is pre-filled.
@@ -478,15 +479,15 @@ function ClinicianSection({ patientId }: { patientId: string }) {
   const portal = useFramedApp(pages[0].id);
   const chosen = pageOf(pages, portal.path);
   return (
-    <div className="mx-auto flex h-full max-w-[1320px] flex-col px-8 pb-6 pt-[92px]">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-4">
+    <div className="mx-auto flex h-full max-w-[1320px] flex-col px-8 pb-6 pt-[92px] max-md:px-3 max-md:pb-3 max-md:pt-[84px]">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-4 max-md:flex-col max-md:flex-nowrap max-md:items-stretch max-md:px-2 max-md:pb-3">
         <div>
           <Eyebrow>For clinicians</Eyebrow>
           <Title className="mt-2 text-[clamp(28px,2.6vw,38px)]">What needs attention comes first.</Title>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 max-md:flex-col max-md:items-stretch max-md:gap-2">
           <Choices label="Show in the portal" options={pages} value={chosen} onChange={portal.go} />
-          <Link to="/clinician" className={cx(pill, 'bg-white text-[#14213D] shadow-[inset_0_0_0_1px_rgba(20,33,61,0.22)] hover:shadow-[inset_0_0_0_1px_rgba(20,33,61,0.5)]')}>
+          <Link to="/clinician" className={cx(pill, 'max-md:hidden bg-white text-[#14213D] shadow-[inset_0_0_0_1px_rgba(20,33,61,0.22)] hover:shadow-[inset_0_0_0_1px_rgba(20,33,61,0.5)]')}>
             Open the portal <ArrowSquareOut size={15} weight="bold" aria-hidden="true" />
           </Link>
         </div>
@@ -572,13 +573,13 @@ export function PresentPage() {
   return (
     <div ref={root} className="relative h-dvh overflow-hidden font-body antialiased" style={{ ...GROUND, color: INK }}>
       {/* The bar: the parts, the source, and a quiet line for how far through. */}
-      <div className="absolute inset-x-0 top-4 z-40 px-6">
+      <div className="absolute inset-x-0 top-4 z-40 px-6 max-md:top-3 max-md:px-3">
         <nav className="relative mx-auto flex h-14 max-w-[1320px] items-center gap-4 rounded-[14px] bg-white pl-5 pr-2 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-16px_rgba(20,33,61,0.3)]" aria-label="Walkthrough">
           <Link to="/home" className="flex shrink-0 items-center gap-2 text-[17px] font-bold tracking-[-0.02em]" aria-label="Ntact: home">
             <BridgeMark />
             Ntact
           </Link>
-          <ol className="mx-auto flex items-center gap-0.5">
+          <ol className="mx-auto flex items-center gap-0.5 max-md:hidden">
             {SECTIONS.map((item, index) => (
               <li key={item.key}>
                 <button
@@ -593,7 +594,7 @@ export function PresentPage() {
               </li>
             ))}
           </ol>
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-0.5 max-md:ml-auto">
             <button
               type="button"
               onClick={toggleBackup}
@@ -606,28 +607,28 @@ export function PresentPage() {
             <button type="button" onClick={() => setConfirmReset(true)} aria-label="Reset the walkthrough (R)" title="Reset the walkthrough (R)" className={tool}>
               <ArrowCounterClockwise size={18} aria-hidden="true" />
             </button>
-            <button type="button" onClick={fullScreen} aria-label="Full screen (F)" title="Full screen (F)" className={tool}>
+            <button type="button" onClick={fullScreen} aria-label="Full screen (F)" title="Full screen (F)" className={cx(tool, 'max-md:hidden')}>
               <ArrowsOut size={18} aria-hidden="true" />
             </button>
-            <span className="mx-1.5 h-6 w-px" style={{ background: HAIR }} aria-hidden="true" />
-            <button type="button" onClick={() => step(-1)} disabled={section === 0} aria-label="Previous part" className={tool}>
+            <span className="mx-1.5 h-6 w-px max-md:hidden" style={{ background: HAIR }} aria-hidden="true" />
+            <button type="button" onClick={() => step(-1)} disabled={section === 0} aria-label="Previous part" className={cx(tool, 'max-md:hidden')}>
               <ArrowLeft size={17} weight="bold" aria-hidden="true" />
             </button>
-            <button type="button" onClick={() => step(1)} disabled={section === SECTIONS.length - 1} aria-label="Next part" className={tool}>
+            <button type="button" onClick={() => step(1)} disabled={section === SECTIONS.length - 1} aria-label="Next part" className={cx(tool, 'max-md:hidden')}>
               <ArrowRight size={17} weight="bold" aria-hidden="true" />
             </button>
           </div>
-          <span aria-hidden="true" className="absolute inset-x-5 bottom-0 h-[2px] overflow-hidden rounded-full" style={{ background: 'rgba(20,33,61,0.05)' }}>
+          <span aria-hidden="true" className="absolute inset-x-5 bottom-0 max-md:hidden h-[2px] overflow-hidden rounded-full" style={{ background: 'rgba(20,33,61,0.05)' }}>
             <span className="block h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${((section + 1) / SECTIONS.length) * 100}%`, background: GOLD }} />
           </span>
         </nav>
 
         {confirmReset ? (
-          <div className="dialog-in mx-auto mt-3 flex max-w-[1320px] items-center justify-between gap-4 rounded-[14px] bg-white px-5 py-3 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-16px_rgba(20,33,61,0.3)]" role="alertdialog" aria-label="Reset the walkthrough">
+          <div className="dialog-in mx-auto mt-3 flex max-w-[1320px] items-center justify-between gap-4 rounded-[14px] max-md:flex-col max-md:items-stretch max-md:gap-3 bg-white px-5 py-3 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-16px_rgba(20,33,61,0.3)]" role="alertdialog" aria-label="Reset the walkthrough">
             <p className="text-[14px] font-medium leading-5">
               Remove the {captured.length} {captured.length === 1 ? 'session' : 'sessions'} captured here and go back to the start? The illustrative history stays.
             </p>
-            <span className="flex shrink-0 gap-2">
+            <span className="flex shrink-0 gap-2 max-md:justify-end">
               <button type="button" onClick={() => setConfirmReset(false)} className={cx(pill, 'h-9 bg-white shadow-[inset_0_0_0_1px_rgba(20,33,61,0.22)]')}>
                 Cancel
               </button>
@@ -639,7 +640,7 @@ export function PresentPage() {
         ) : null}
       </div>
 
-      <main key={section} className="absolute inset-0" aria-label={SECTIONS[section].title}>
+      <main key={section} className="absolute inset-0 max-md:overflow-y-auto max-md:pb-[80px]" aria-label={SECTIONS[section].title}>
         {section === 0 ? <IntroSection /> : null}
         {section === 1 ? <AppSection /> : null}
         {section === 2 ? <MovementSection backup={backup} round={round} onUseBackup={() => !backup && toggleBackup()} onDone={() => go(3)} /> : null}
@@ -647,6 +648,24 @@ export function PresentPage() {
         {section === 4 ? <ClinicianSection patientId={patient.id} /> : null}
       </main>
 
+      {/* On a phone the parts are stepped through from a bar at the bottom, in reach of a thumb. */}
+      <nav className="absolute inset-x-0 bottom-3 z-40 px-3 md:hidden" aria-label="Walkthrough parts">
+        <div className="relative flex h-14 items-center gap-2 rounded-[14px] bg-white px-2 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-16px_rgba(20,33,61,0.3)]">
+          <button type="button" onClick={() => step(-1)} disabled={section === 0} aria-label="Previous part" className={tool}>
+            <ArrowLeft size={17} weight="bold" aria-hidden="true" />
+          </button>
+          <p className="min-w-0 flex-1 truncate text-center text-[14px] font-semibold" aria-live="polite">
+            <span className="nums mr-2 text-[12px]" style={{ color: FAINT }}>{section + 1} of {SECTIONS.length}</span>
+            {SECTIONS[section].title}
+          </p>
+          <button type="button" onClick={() => step(1)} disabled={section === SECTIONS.length - 1} aria-label="Next part" className={tool}>
+            <ArrowRight size={17} weight="bold" aria-hidden="true" />
+          </button>
+          <span aria-hidden="true" className="absolute inset-x-4 bottom-0 h-[2px] overflow-hidden rounded-full" style={{ background: 'rgba(20,33,61,0.05)' }}>
+            <span className="block h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${((section + 1) / SECTIONS.length) * 100}%`, background: GOLD }} />
+          </span>
+        </div>
+      </nav>
     </div>
   );
 }

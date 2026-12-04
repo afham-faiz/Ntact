@@ -17,6 +17,8 @@ function prefersReducedMotion() {
 const FOLLOW_YAW = 30;
 const FOLLOW_PITCH = 16;
 const FOLLOW_REACH = 0.4;
+/** Following the pointer is for a mouse on a wide screen. On a phone or a narrow window the hand keeps still. */
+const FOLLOWS_WHERE = '(min-width: 1024px) and (hover: hover) and (pointer: fine)';
 
 /**
  * What the camera keeps in view, in metres from the middle of the hand (a third of
@@ -55,12 +57,14 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
     let rig: Rig | null = null;
     let visible = true;
     const reduced = prefersReducedMotion();
+    const pointer = typeof window.matchMedia === 'function' ? window.matchMedia(FOLLOWS_WHERE) : null;
+    const follows = () => live.current.follow && !reduced && (pointer?.matches ?? false);
     // Where the pointer asks the hand to look, and where it is looking now, eased towards it each frame.
     const aim = { yaw: 0, pitch: 0 };
     const look = { yaw: 0, pitch: 0 };
     const isAnimated = () => {
       const now = live.current;
-      return !reduced && ((now.sequence?.length ?? 0) > 1 || now.sway || now.turn !== 0 || now.follow || Math.abs(aim.yaw - look.yaw) + Math.abs(aim.pitch - look.pitch) > 0.05);
+      return !reduced && ((now.sequence?.length ?? 0) > 1 || now.sway || now.turn !== 0 || follows() || Math.abs(aim.yaw - look.yaw) + Math.abs(aim.pitch - look.pitch) > 0.05);
     };
 
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -95,11 +99,11 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
     const draw = (now: number) => {
       frame = 0;
       if (!rig || disposed) return;
-      const { pose: still, sequence: steps = [], yaw: facing, sway: drifting, turn: turning, follow: following } = live.current;
+      const { pose: still, sequence: steps = [], yaw: facing, sway: drifting, turn: turning } = live.current;
       const seconds = (now - start) / 1000;
       const current = steps.length > 1 && !reduced ? poseAt(steps, seconds) : resolvePose(steps[0]?.pose ?? still);
       applyPose(rig, current);
-      if (!following || reduced) {
+      if (!follows()) {
         aim.yaw = 0;
         aim.pitch = 0;
       }
@@ -132,7 +136,7 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
     watcher?.observe(host);
     document.addEventListener('visibilitychange', wake);
     const onPointer = (event: PointerEvent) => {
-      if (event.pointerType === 'touch' || !live.current.follow || reduced) return;
+      if (event.pointerType === 'touch' || !follows()) return;
       const box = host.getBoundingClientRect();
       const x = (event.clientX - (box.left + box.width / 2)) / (window.innerWidth * FOLLOW_REACH);
       const y = (event.clientY - (box.top + box.height / 2)) / (window.innerHeight * FOLLOW_REACH);

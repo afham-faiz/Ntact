@@ -199,7 +199,8 @@ export function Spinner({ className }: { className?: string }) {
 
 interface SegmentedOption<T extends string> {
   value: T;
-  label: string;
+  /** Words, or words with a part hidden on narrow screens. */
+  label: ReactNode;
 }
 
 /** A small set of mutually exclusive views (date ranges, filters). Arrow keys move between them. */
@@ -259,7 +260,7 @@ export function Segmented<T extends string>({
             className={cx(
               'font-semibold transition-[background-color,color,box-shadow] duration-150',
               block && 'flex-1',
-              size === 'md' ? 'min-h-11 rounded-full px-4 text-[14px]' : 'min-h-8 rounded-full px-3 text-[13px]',
+              size === 'md' ? 'min-h-11 whitespace-nowrap rounded-full px-4 text-[14px] max-sm:px-3' : 'min-h-8 rounded-full px-3 text-[13px]',
               selected ? 'bg-paper text-ink shadow-soft' : 'text-ink-soft hover:text-ink',
             )}
           >

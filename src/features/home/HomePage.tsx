@@ -85,7 +85,7 @@ function Chip({ children, className, reach, style }: { children: ReactNode; clas
     <div className={cx('absolute z-10 rounded-[14px] bg-white px-4 py-3 text-left shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-14px_rgba(20,33,61,0.28)]', className)} style={style}>
       {children}
       {reach ? (
-        <span aria-hidden="true" className={cx('absolute top-1/2 flex h-px w-16 items-center', reach === 'right' ? 'left-full' : 'right-full flex-row-reverse')} style={{ background: HAIR }}>
+        <span aria-hidden="true" className={cx('absolute top-1/2 flex h-px w-16 items-center max-md:hidden', reach === 'right' ? 'left-full' : 'right-full flex-row-reverse')} style={{ background: HAIR }}>
         </span>
       ) : null}
     </div>
@@ -167,11 +167,11 @@ function Eyebrow({ children }: { children: ReactNode }) {
 function Feature({ id, eyebrow, title, children, link, picture, flip = false, tinted = false }: { id: string; eyebrow: string; title: ReactNode; children: ReactNode; link: ReactNode; picture: ReactNode; flip?: boolean; tinted?: boolean }) {
   return (
     <section id={id} className="scroll-mt-20" style={tinted ? { background: TINT } : undefined}>
-      <div className={cx('mx-auto grid max-w-[1200px] items-center gap-x-20 gap-y-10 px-6 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]', flip && 'lg:[&>*:first-child]:order-2')}>
+      <div className={cx('mx-auto grid max-w-[1200px] items-center gap-x-20 gap-y-10 px-6 py-20 max-md:px-5 max-md:py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]', flip && 'lg:[&>*:first-child]:order-2')}>
         <Reveal>
           <Eyebrow>{eyebrow}</Eyebrow>
-          <h3 className="mt-4 max-w-[17ch] font-display text-[44px] font-normal leading-[1.12] tracking-[-0.01em] text-[#14213D]">{title}</h3>
-          <div className="mt-5 max-w-[46ch] space-y-3 text-[16.5px] leading-[27px]" style={{ color: SOFT }}>
+          <h3 className="mt-4 max-w-[17ch] font-display text-[44px] font-normal leading-[1.12] tracking-[-0.01em] text-[#14213D] max-md:text-[32px] max-md:leading-[1.15]">{title}</h3>
+          <div className="mt-5 max-w-[46ch] space-y-3 text-[16.5px] leading-[27px] max-md:text-[16px] max-md:leading-[26px]" style={{ color: SOFT }}>
             {children}
           </div>
           {link}
@@ -246,7 +246,7 @@ function Bar() {
     // Tabbing into the bar brings it back even while it is out of the way.
     <div
       className={cx(
-        'fixed inset-x-0 top-4 z-40 px-6 transition-transform duration-300 ease-out focus-within:translate-y-0 motion-reduce:transition-none',
+        'fixed inset-x-0 top-4 z-40 px-6 transition-transform max-md:top-3 max-md:px-3 duration-300 ease-out focus-within:translate-y-0 motion-reduce:transition-none',
         hidden && '-translate-y-[calc(100%+24px)]',
       )}
       data-hidden={hidden || undefined}
@@ -281,19 +281,19 @@ function Hero() {
     <header id="top" className="relative overflow-hidden" style={WASH}>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[500px] size-[760px] -translate-x-1/2 rounded-full"
+        className="pointer-events-none absolute left-1/2 top-[500px] size-[760px] -translate-x-1/2 rounded-full max-md:top-[640px] max-md:size-[520px]"
         style={{ background: 'radial-gradient(circle at 50% 18%, #DCE5F3 0%, #C9D5E9 55%, #B9C8E1 100%)', boxShadow: '0 0 0 60px rgba(201,213,233,0.28), 0 0 0 140px rgba(201,213,233,0.14)' }}
       />
-      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[400px] size-[1060px] -translate-x-1/2 rounded-full border" style={{ borderColor: 'rgba(20,33,61,0.07)' }} />
-      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[260px] size-[1480px] -translate-x-1/2 rounded-full border" style={{ borderColor: 'rgba(20,33,61,0.05)' }} />
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[400px] size-[1060px] -translate-x-1/2 rounded-full border max-md:top-[560px] max-md:size-[720px]" style={{ borderColor: 'rgba(20,33,61,0.07)' }} />
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[260px] size-[1480px] -translate-x-1/2 rounded-full border max-md:top-[470px] max-md:size-[940px]" style={{ borderColor: 'rgba(20,33,61,0.05)' }} />
 
-      <div className="relative mx-auto max-w-[1200px] px-6 pt-[122px] text-center">
-        <h1 className="hero-in font-display text-[70px] font-normal leading-[1.06] tracking-[-0.015em] text-[#14213D]">
+      <div className="relative mx-auto max-w-[1200px] px-6 pt-[122px] text-center max-md:px-5 max-md:pt-[100px]">
+        <h1 className="hero-in font-display text-[70px] font-normal leading-[1.06] tracking-[-0.015em] text-[#14213D] max-md:text-[42px] max-md:leading-[1.1]">
           Recovery after a fingertip{' '}
-          <br />
+          <br className="max-md:hidden" />
           nerve injury, followed at home.
         </h1>
-        <p className="hero-in mx-auto mt-6 max-w-[60ch] text-[17px] leading-[28px] [animation-delay:80ms]" style={{ color: SOFT }}>
+        <p className="hero-in mx-auto mt-6 max-w-[60ch] text-[17px] leading-[28px] [animation-delay:80ms] max-md:mt-5 max-md:text-[16px] max-md:leading-[26px]" style={{ color: SOFT }}>
           A fingertip wearable and an app: a short sensation test, hand movements guided by the camera and quick check-ins, all reviewed
           by the clinician looking after you.
         </p>
@@ -303,7 +303,7 @@ function Hero() {
         </div>
       </div>
 
-      <div className="relative mx-auto mt-2 h-[600px] max-w-[1200px] px-6">
+      <div className="relative mx-auto mt-2 h-[600px] max-w-[1200px] px-6 max-md:h-[440px] max-md:px-4">
         <Hand3D
           className="mx-auto h-full w-full max-w-[720px]"
           sequence={HERO_MOVES}
@@ -342,15 +342,15 @@ function Hero() {
 
 function HowIntro() {
   return (
-    <section id="how" className="scroll-mt-28 px-6 pb-4 pt-28 text-center">
+    <section id="how" className="scroll-mt-28 px-6 pb-4 pt-28 text-center max-md:px-5 max-md:pt-16">
       <Reveal>
         <p className="text-[12px] font-semibold uppercase tracking-[0.14em]" style={{ color: FAINT }}>How it works</p>
-        <h2 className="mx-auto mt-4 font-display text-[56px] font-normal leading-[1.08] tracking-[-0.015em] text-[#14213D]">
+        <h2 className="mx-auto mt-4 font-display text-[56px] font-normal leading-[1.08] tracking-[-0.015em] text-[#14213D] max-md:text-[34px] max-md:leading-[1.12]">
           Three things at home.{' '}
-          <br />
+          <br className="max-md:hidden" />
           One view for the clinician.
         </h2>
-        <p className="mx-auto mt-5 max-w-[56ch] text-[17px] leading-[28px]" style={{ color: SOFT }}>
+        <p className="mx-auto mt-5 max-w-[56ch] text-[17px] leading-[28px] max-md:text-[16px] max-md:leading-[26px]" style={{ color: SOFT }}>
           The wearable measures touch. The camera measures movement. A few questions cover the rest. Each part does one job, so each
           result means one thing.
         </p>
@@ -361,11 +361,11 @@ function HowIntro() {
 
 function AssistPicture() {
   return (
-    <div className="relative mx-auto h-[540px] max-w-[540px]">
-      <div className="absolute inset-y-0 left-[8%] right-[14%] overflow-hidden rounded-[28px]" style={{ background: 'linear-gradient(180deg, #1C2C52 0%, #0E1A33 100%)' }}>
+    <div className="relative mx-auto h-[540px] max-w-[540px] max-md:h-auto">
+      <div className="absolute inset-y-0 left-[8%] right-[14%] overflow-hidden rounded-[28px] max-md:relative max-md:inset-auto max-md:h-[400px]" style={{ background: 'linear-gradient(180deg, #1C2C52 0%, #0E1A33 100%)' }}>
         <Hand3D className="absolute inset-0" pose="open" yaw={-14} sway label="An open hand, the index finger in gold" />
       </div>
-      <Chip className="bottom-[64px] left-0 w-[236px]">
+      <Chip className="bottom-[64px] left-0 w-[236px] max-md:relative max-md:bottom-auto max-md:left-auto max-md:mx-4 max-md:-mt-16 max-md:w-auto">
         <ChipLabel>Touch Assist</ChipLabel>
         <p className="mt-0.5 text-[15px] font-semibold leading-[21px] text-[#14213D]">Pressure at the index fingertip, felt at the wrist</p>
         <span className="mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold text-[#14213D]" style={{ background: '#FCF1D2' }}>
@@ -378,8 +378,8 @@ On
 
 function TestPicture() {
   return (
-    <div className="relative mx-auto h-[560px] max-w-[540px]">
-      <PhoneFrame className="absolute left-[18%] top-0">
+    <div className="relative mx-auto h-[560px] max-w-[540px] max-md:h-[620px]">
+      <PhoneFrame className="absolute left-[18%] top-0 max-md:left-1/2 max-md:-translate-x-1/2">
         <p className="mt-6 text-[12px] font-semibold" style={{ color: FAINT }}>Sensation test</p>
         <p className="mt-1 font-display text-[25px] leading-[31px] text-[#14213D]">Tap the moment you feel a buzz.</p>
         <p className="mt-3 text-[13px] leading-5" style={{ color: SOFT }}>Rest the tip of your index finger on the round disc.</p>
@@ -390,7 +390,7 @@ function TestPicture() {
         </div>
         <p className="text-center text-[11.5px]" style={{ color: FAINT }}>The level is never shown here.</p>
       </PhoneFrame>
-      <Chip className="right-0 top-[262px] w-[220px]" reach="left">
+      <Chip className="right-0 top-[262px] w-[220px] max-md:right-auto max-md:left-1/2 max-md:top-auto max-md:bottom-0 max-md:w-[248px] max-md:-translate-x-1/2" reach="left">
         <ChipLabel>Recorded for the clinician</ChipLabel>
         <p className="mt-0.5 text-[15px] font-semibold text-[#14213D]">Felt at level 4 of 10</p>
         <Levels felt={4} />
@@ -407,11 +407,11 @@ function MovementPicture() {
     ['End joint (DIP)', 63],
   ];
   return (
-    <div className="relative mx-auto h-[540px] max-w-[540px]">
-      <div className="absolute inset-y-0 left-[14%] right-[8%] overflow-hidden rounded-[28px]" style={{ background: 'linear-gradient(180deg, #EEF2F8 0%, #D5DDEA 100%)', boxShadow: `inset 0 0 0 1px ${HAIR}` }}>
+    <div className="relative mx-auto h-[540px] max-w-[540px] max-md:h-auto">
+      <div className="absolute inset-y-0 left-[14%] right-[8%] overflow-hidden rounded-[28px] max-md:relative max-md:inset-auto max-md:h-[400px]" style={{ background: 'linear-gradient(180deg, #EEF2F8 0%, #D5DDEA 100%)', boxShadow: `inset 0 0 0 1px ${HAIR}` }}>
         <Hand3D className="absolute inset-0" sequence={HOOK_MOVES} label="A hand bending into a hook and opening again, the index finger in gold" />
       </div>
-      <Chip className="left-0 top-[70px] w-[232px]">
+      <Chip className="left-0 top-[70px] w-[232px] max-md:relative max-md:left-auto max-md:top-auto max-md:mx-4 max-md:-mt-16 max-md:w-auto">
         <ChipLabel>Hook fist, index finger</ChipLabel>
         <dl className="mt-2 space-y-1.5">
           {rows.map(([joint, degrees]) => (
@@ -423,7 +423,7 @@ function MovementPicture() {
         </dl>
         <p className="mt-2 text-[12px]" style={{ color: FAINT }}>Camera estimates, to the nearest degree</p>
       </Chip>
-      <Chip className="bottom-[56px] left-[6%] w-[250px]">
+      <Chip className="bottom-[56px] left-[6%] w-[250px] max-md:relative max-md:bottom-auto max-md:left-auto max-md:mx-4 max-md:mt-3 max-md:w-auto">
         <ChipLabel>Coaching</ChipLabel>
         <p className="mt-0.5 text-[14.5px] font-semibold leading-5 text-[#14213D]">“Bend the top two joints, as far as is comfortable.”</p>
       </Chip>
@@ -484,7 +484,7 @@ function ClinicianPicture() {
           </ul>
         </div>
       </div>
-      <Chip className="-right-4 bottom-0 w-[230px]">
+      <Chip className="-right-4 bottom-0 w-[230px] max-md:right-3">
         <ChipLabel>Why it is flagged</ChipLabel>
         <p className="mt-0.5 text-[14px] font-semibold leading-5 text-[#14213D]">Each rule is written in plain words, and the team can change it.</p>
       </Chip>
@@ -499,14 +499,14 @@ function Principles() {
     ['A research prototype', 'Everything here uses fictional patients. There is no server and no real patient data, and nothing here is a diagnosis.'],
   ];
   return (
-    <section className="px-6 py-28 text-white" style={{ background: 'linear-gradient(180deg, #14213D 0%, #101B33 100%)' }}>
+    <section className="px-6 py-28 text-white max-md:px-5 max-md:py-20" style={{ background: 'linear-gradient(180deg, #14213D 0%, #101B33 100%)' }}>
       <Reveal className="mx-auto max-w-[1200px]">
-        <h2 className="mx-auto max-w-[22ch] text-center font-display text-[48px] font-normal leading-[1.12] tracking-[-0.01em] text-white">
+        <h2 className="mx-auto max-w-[22ch] text-center font-display text-[48px] font-normal leading-[1.12] tracking-[-0.01em] text-white max-md:text-[32px] max-md:leading-[1.15]">
           Built to support clinical judgement, not to replace it.
         </h2>
-        <div className="mt-14 grid gap-y-8 md:grid-cols-3 md:divide-x" style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
+        <div className="mt-14 grid gap-y-8 max-md:mt-10 md:grid-cols-3 md:divide-x" style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
           {notes.map(([title, text]) => (
-            <div key={title} className="px-8 first:pl-0 last:pr-0 md:text-left" style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
+            <div key={title} className="px-8 first:pl-0 last:pr-0 max-md:px-0 md:text-left" style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
               <p className="flex items-center gap-2 text-[16px] font-semibold text-white">
                 {title}
               </p>
@@ -521,9 +521,9 @@ function Principles() {
 
 function WaysIn() {
   return (
-    <section className="relative overflow-hidden px-6 pb-24 pt-28 text-center" style={WASH_UP}>
+    <section className="relative overflow-hidden px-6 pb-24 pt-28 text-center max-md:px-5 max-md:pb-20 max-md:pt-20" style={WASH_UP}>
       <Reveal>
-        <h2 className="font-display text-[60px] font-normal leading-[1.08] tracking-[-0.015em] text-[#14213D]">See it for yourself.</h2>
+        <h2 className="font-display text-[60px] font-normal leading-[1.08] tracking-[-0.015em] text-[#14213D] max-md:text-[40px]">See it for yourself.</h2>
         <p className="mx-auto mt-4 max-w-[52ch] text-[17px] leading-[28px]" style={{ color: SOFT }}>
           Open the patient app as a fictional patient, or the clinician portal with the whole fictional caseload.
         </p>
