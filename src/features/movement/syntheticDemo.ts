@@ -12,6 +12,7 @@
 import { recommendedView, type ResolvedAssessment } from '../../assessment/definitions';
 import { POSES, mixPoses, oneFingerPose, oppositionPose as oppositionPose3D, type HandPose3D, type RigKey, type RigScript } from '../../components/hand3d/poses';
 import type { Hand } from '../../domain/types';
+import type { MetricId } from '../../assessment/types';
 import type { HandView } from '../../tracking/geometry';
 import { blendPose, oppositionPose, postureOf, yawForView, type HandPose } from '../../tracking/handModel';
 import { synthesise, type SequenceKey } from '../../tracking/recording';
@@ -57,22 +58,24 @@ function timeline(reps: number, holdSeconds: number, ownRange: number | null): {
 /** Where the coached repetition rests, as shares of the way to the target: first, and after being asked for a little more. */
 const STALLS = [0.85, 0.93] as const;
 
+/** A finger's angles summed as each joint-angle measure sums them. */
+const ANGLE_OF: Partial<Record<MetricId, (finger: { mcp: number; pip: number; dip: number }) => number>> = {
+  composite: (finger) => finger.mcp + finger.pip + finger.dip,
+  'ip-sum': (finger) => finger.pip + finger.dip,
+  mcp: (finger) => finger.mcp,
+};
+
 /**
- * How far from the start pose to the target pose the movement is recognised, when the
- * coaching can be shown: a movement in combined flexion with room between the open
- * hand and the target. Otherwise null. (In the hook and the tabletop, anything short
- * of the target still reads as an open hand, so there is nowhere to stop part-way.)
+ * How far from the start pose to the target pose the target is recognised, so the
+ * coached repetition can stop a set share short of it. Null where the measure is not
+ * a sum of joint angles (thumb opposition, a distance), and then no coaching is shown.
  */
 function recognisedAt(setup: ResolvedAssessment, from: HandPose, to: HandPose): number | null {
   const { definition, params, focus } = setup;
-  if (definition.primary !== 'composite') return null;
-  const goal = definition.target.find((criterion) => criterion.metric === 'composite');
-  const open = definition.start.find((criterion) => criterion.metric === 'composite' && criterion.cmp === 'at-most');
-  if (!goal || !open) return null;
-  // Comfortably clear of the open hand, allowing for its margin.
-  if (params[goal.param] * STALLS[0] < params[open.param] + 15) return null;
-  const finger = (pose: HandPose) => pose.fingers[focus].mcp + pose.fingers[focus].pip + pose.fingers[focus].dip;
-  const span = finger(to) - finger(from);
+  const angle = ANGLE_OF[definition.primary];
+  const goal = definition.target.find((criterion) => criterion.metric === definition.primary);
+  if (!angle || !goal) return null;
+  const span = angle(to.fingers[focus]) - angle(from.fingers[focus]);
   return span > 0 ? Math.min(1, params[goal.param] / span) : null;
 }
 

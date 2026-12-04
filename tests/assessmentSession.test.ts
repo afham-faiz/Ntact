@@ -313,8 +313,9 @@ describe('synthetic replays', () => {
           const label = `${id} ${hand} ${finger}`;
           expect(result.reps.filter((rep) => rep.valid), label).toHaveLength(Math.round(setup.params.reps));
           expect(result.reps.filter((rep) => rep.rejectReason === 'hold-too-short'), label).toHaveLength(1);
-          // In the composite fist the last shows the coaching: stopped short, asked once for a little more, then held at its own range.
-          const coached = id === 'composite-fist';
+          // The last shows the coaching: stopped short, asked once for a little more, then held at its own range.
+          // Not in thumb opposition, whose measure is a distance rather than a sum of joint angles.
+          const coached = id !== 'thumb-opposition';
           expect(result.reps.filter((rep) => rep.ownLimit), label).toHaveLength(coached ? 1 : 0);
           expect(result.events.filter((event) => event.type === 'encouraged'), label).toHaveLength(coached ? 1 : 0);
           expect(result.states[result.states.length - 1].phase, label).toBe('complete');

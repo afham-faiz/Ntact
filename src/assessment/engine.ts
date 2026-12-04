@@ -267,6 +267,17 @@ interface Attempt {
   metTarget: boolean;
 }
 
+/**
+ * The hand has left the start position once the movement has come this share of the way to
+ * the target, even if the start position's own test still passes. In a hook or a tabletop
+ * only some joints move, so a hand can pass "fingers straight" on the sum of its joints
+ * until it is nearly at the target; without this a movement that stopped short there would
+ * never count as having left, and could not be coached.
+ */
+const AWAY_PROGRESS = 0.5;
+/** And is back at the start once it is below this share again. Lower than leaving, so a pause near the line does not flicker. */
+const BACK_PROGRESS = 0.4;
+
 /** A movement counts as an attempt that fell short once it has gone at least this far towards the target... */
 const SHORTFALL_PROGRESS = 0.35;
 /** ...and has been away from the start position for at least this long. */
@@ -517,15 +528,17 @@ export class AssessmentEngine {
 
       case 'ready': {
         let attempt = this.attempt ?? (this.attempt = this.open(now));
+        const reached = sample ? this.progressOf(frame, sample.primary) : 0;
         if (sample) {
           this.track(attempt, sample, frame);
-          const reached = this.progressOf(frame, sample.primary);
           if (reached > attempt.bestProgress) {
             attempt.bestProgress = reached;
             attempt.best = sample;
           }
         }
-        if (start.state === 'met' && target.state !== 'met') {
+        // At the start: its test passes and the movement is not yet well on its way to the target.
+        const atStart = start.state === 'met' && reached < (attempt.leftStartAt === null ? AWAY_PROGRESS : BACK_PROGRESS);
+        if (atStart && target.state !== 'met') {
           // Back at the start without having reached the target: a movement that fell short is recorded as that.
           if (
             attempt.leftStartAt !== null &&
@@ -566,7 +579,7 @@ export class AssessmentEngine {
           attempt.metTarget = true;
           this.phase = 'holding';
           emit('target-detected');
-        } else if (sample && start.state !== 'met' && attempt.leftStartAt !== null && !attempt.counted) {
+        } else if (sample && !atStart && attempt.leftStartAt !== null && !attempt.counted) {
           const coached = this.coach(attempt, frame, sample, target.failing, now);
           if (coached) emit(coached);
         }
@@ -576,7 +589,11 @@ export class AssessmentEngine {
       case 'holding': {
         const attempt = this.attempt as Attempt;
         if (sample) this.track(attempt, sample, frame);
-        if (target.state === 'met') attempt.metTarget = true;
+        // Held at their own range, the target counts as reached only when it is met itself, not merely within the
+        // margin that keeps a reached target from flickering off.
+        if (target.state === 'met' && (attempt.ownLevel === null || this.check(frame, definition.target, false, true).state === 'met')) {
+          attempt.metTarget = true;
+        }
         if (sample && this.holds(attempt, frame, sample, target)) {
           attempt.holdMs += step;
           attempt.samples.push(sample);
@@ -628,9 +645,9 @@ export class AssessmentEngine {
           this.track(attempt, sample, frame);
           this.pending = this.close(attempt, true, null, now);
         }
-        // Back at the start means the start position AND no longer the target: for a movement like the
-        // tabletop, where only one joint moves, the two can overlap on the start criterion alone.
-        if (start.state === 'met' && target.state !== 'met' && sample) {
+        // Back at the start means the start position, no longer the target, and most of the way back: for a
+        // movement like the tabletop, where only one joint moves, the start test alone passes near the target.
+        if (sample && start.state === 'met' && target.state !== 'met' && this.progressOf(frame, sample.primary) < BACK_PROGRESS) {
           if (this.returnSince === null) {
             this.returnSince = now;
             this.returnSamples = [];

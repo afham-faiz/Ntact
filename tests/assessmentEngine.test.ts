@@ -241,6 +241,41 @@ describe('coaching', () => {
     expect(states.slice(0, first).filter((state) => state.events.some((event) => event.type === 'rep-recorded'))).toHaveLength(2);
   });
 
+  it('coaches a hook fist and a tabletop that stop short, though the hand still passes the open-hand test', () => {
+    // About 86% of the way to each target. A full hook bends the end joints 155 degrees and is recognised at 85;
+    // a full tabletop bends the knuckles 80 and is recognised at 45. Short of either, the joints' sum still reads as an open hand.
+    const cases = [
+      { id: 'hook-fist', to: 'hook', amount: 0.47, seen: 'palmar' },
+      { id: 'tabletop', to: 'tabletop', amount: 0.48, seen: 'ulnar' },
+    ] as const;
+    for (const { id, to, amount, seen } of cases) {
+      const keys = repetitionKeys({ side: 'right', from: 'open', to, reps: 1, amount, hold: 6 });
+      const { reps, events, states } = replay(synthesise(keys, view(seen, 'right')), resolveAssessment(id, 'index', { params: { reps: 1 } }));
+      expect(kinds(events), id).toEqual(['encouraged', 'own-range']);
+      expect(states.some((state) => state.feedback.text === COACHING.further), id).toBe(true);
+      expect(states.some((state) => state.feedback.text === COACHING.own && state.ownRange), id).toBe(true);
+      expect(reps, id).toHaveLength(1);
+      expect(reps[0].valid, id).toBe(true);
+      expect(reps[0].ownLimit, id).toBe(true);
+      // Recorded only once the fingers had straightened again, not while still held part-way.
+      expect(reps[0].returned, id).toBe(true);
+    }
+  });
+
+  it('does not count a hold at the person’s own range as reaching the target because it is within the target’s margin', () => {
+    // 46% of a fist is about 113 degrees: inside the 10 degree margin that keeps a reached fist (120) from flickering off, but short of it.
+    const keys = repetitionKeys({ side: 'right', from: 'open', to: 'fist', reps: 1, amount: 0.46, hold: 6 });
+    const { reps, events, states } = replay(synthesise(keys, view('palmar', 'right')), resolveAssessment('composite-fist', 'index', { params: { reps: 1 } }));
+    expect(kinds(events)).toEqual(['encouraged', 'own-range']);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].ownLimit).toBe(true);
+    expect(reps[0].primary as number).toBeLessThan(120);
+    // And it keeps saying so while it is held.
+    const held = states.filter((state) => state.phase === 'holding');
+    expect(held.length).toBeGreaterThan(0);
+    expect(held.every((state) => state.feedback.text === COACHING.own)).toBe(true);
+  });
+
   it('does not take a movement with the wrong form as the person’s own range', () => {
     // A hook asks for straight knuckles. Most of a fist bends them too far, so it is never accepted as a hook at the person's own range.
     const keys = repetitionKeys({ side: 'right', from: 'open', to: 'fist', reps: 1, amount: 0.7, hold: 6 });
