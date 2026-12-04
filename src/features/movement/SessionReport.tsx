@@ -45,7 +45,7 @@ export function SourceTag({ session, tone = 'light' }: { session: AssessmentSess
         'inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-bold leading-5',
         real
           ? tone === 'dark'
-            ? 'bg-mint text-ink'
+            ? 'bg-white text-ink'
             : 'bg-ink text-white'
           : tone === 'dark'
             ? 'border border-dashed border-mist/70 text-mist'
@@ -66,11 +66,11 @@ export function GradeTag({ grade, tone = 'light' }: { grade: Grade; tone?: Tone 
         'inline-flex whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-bold leading-4',
         grade === 'direct'
           ? dark
-            ? 'border-mint/70 text-mint'
+            ? 'border-white/70 text-white'
             : 'border-ink text-ink'
           : grade === 'inferred'
             ? dark
-              ? 'border-dashed border-mint/50 text-mint/90'
+              ? 'border-dashed border-white/40 text-mist'
               : 'border-dashed border-ink/40 text-ink-soft'
             : dark
               ? 'border-white/15 text-mist/70'
@@ -151,7 +151,7 @@ export function SessionReport({
   const strong = dark ? 'text-white' : 'text-ink';
   const card = dark ? 'glass-dark rounded-[18px]' : 'glass rounded-[22px]';
   const rule = dark ? 'border-white/10' : 'border-line';
-  const label = cx('text-[13px] font-bold leading-5', dark ? 'text-mint' : 'text-teal-600');
+  const label = cx('text-[13px] font-bold leading-5', dark ? 'text-mist' : 'text-ink-soft');
   const notReached = session.reps.filter((rep) => rep.rejectReason === 'target-not-reached');
   const otherRejected = summary.rejectedReps - notReached.length;
   const furthest = notReached.reduce<number | null>((best, rep) => (rep.primary !== null && (best === null || rep.primary > best) ? rep.primary : best), null);
@@ -179,6 +179,9 @@ export function SessionReport({
           <SourceTag session={session} tone={tone} />
         </div>
         <p className={cx('mt-1 text-[13px] leading-5', soft)}>
+          {summary.ownLimitReps
+            ? `${summary.ownLimitReps === 1 ? 'One was' : `${summary.ownLimitReps} were`} held at ${plain ? 'your' : 'the person’s'} own range, short of the set position. `
+            : ''}
           {otherRejected > 0 ? `${otherRejected} more reached the position but ${otherRejected === 1 ? 'was' : 'were'} not recorded. ` : ''}
           {notReached.length > 0
             ? `${notReached.length} ${notReached.length === 1 ? 'try' : 'tries'} did not reach the set position${furthest !== null && metric.unit === 'deg' ? ` (furthest ${formatPrimary(furthest, 'deg')})` : ''}. `
@@ -278,7 +281,7 @@ export function SessionReport({
             {session.reps.map((rep) => (
               <li key={rep.attempt} className={cx('flex items-baseline justify-between gap-3 border-t py-1.5 text-[13px] leading-5 first:border-t-0', rule)}>
                 <span className={cx('font-semibold', rep.valid ? strong : soft)}>
-                  {rep.attempt}. {rep.valid ? 'Valid' : `Rejected: ${REJECT_WORD[rep.rejectReason ?? 'hold-too-short'].toLowerCase()}`}
+                  {rep.attempt}. {rep.valid ? (rep.ownLimit ? 'Valid, at own range' : 'Valid') : `Rejected: ${REJECT_WORD[rep.rejectReason ?? 'hold-too-short'].toLowerCase()}`}
                   {rep.valid && !rep.returned ? ' (return not seen)' : ''}
                 </span>
                 <span className={cx('text-right', soft)}>

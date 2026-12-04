@@ -9,8 +9,7 @@
  * synthetic wherever it is stored or shown.
  *
  * The model is deliberately simple: straight bones and hinge joints. Its
- * proportions are those of the app's own hand illustration
- * (components/HandIllustration.tsx): a broad square palm, the four knuckles in a
+ * proportions are those of the app's earlier flat hand drawing: a broad square palm, the four knuckles in a
  * level row, fingers that lean only slightly, and a short thumb leaving the palm
  * low on its side at about fifty degrees. It says nothing about how a real hand moves.
  */

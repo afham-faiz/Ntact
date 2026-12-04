@@ -1,7 +1,6 @@
 /**
  * Turns 21 hand landmarks into a drawing of a hand in the app's own illustration
- * style: the white hand with a navy outline used on the sensation test and Touch
- * Assist screens (components/HandIllustration.tsx). Chunky rounded fingers that
+ * older flat style: a white hand with a navy outline. Chunky rounded fingers that
  * nearly touch, a rounded palm, a short thick thumb, a forearm open at the
  * bottom, and one continuous outline.
  *
@@ -9,8 +8,8 @@
  * reports, the thumb included (its base, knuckle, last joint and tip), with a
  * faint crease at each joint. So the drawing bends where the tracked hand bends.
  *
- * That illustration is a fixed drawing. This one has to move, and to be seen
- * from the side as well as palm-on, so it is built from the landmarks instead.
+ * It has to move, and to be seen from the side as well as palm-on, so it is
+ * built from the landmarks.
  * The hand is painted as one silhouette: every outline first, then every fill,
  * so that the fingers, thumb, palm and forearm share a single line with no seams.
  * Only two things are then drawn on top with a line of their own:

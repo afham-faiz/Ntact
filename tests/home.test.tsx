@@ -1,5 +1,5 @@
 /**
- * The /demo front door and the 3D hand's poses. The hand itself needs WebGL, which
+ * The home page, the dev page and the 3D hand's poses. The hand itself needs WebGL, which
  * jsdom does not have: there the figure keeps its label and draws nothing.
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
@@ -10,31 +10,32 @@ import { DeviceProvider } from '../src/app/DeviceContext';
 import { ToastProvider } from '../src/components/Toast';
 import { demoStore } from '../src/demo/store';
 import { MockDeviceAdapter } from '../src/devices/MockDeviceAdapter';
-import { DemoPage } from '../src/features/demo/DemoPage';
-import { FrontDoor } from '../src/features/front/FrontDoor';
+import { DevPage } from '../src/features/dev/DevPage';
+import { HomePage } from '../src/features/home/HomePage';
 
 beforeEach(() => {
   demoStore.reset('default');
 });
 
-describe('front door', () => {
-  it('leads to the patient app, the clinician portal, the walkthrough and the demo controls', () => {
+describe('home', () => {
+  it('leads to the patient app, the clinician portal and the walkthrough, and only quietly to dev', () => {
     render(
       <MemoryRouter>
-        <FrontDoor />
+        <HomePage />
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Recovery after a fingertip nerve injury, followed at home.');
     expect(screen.getAllByRole('link', { name: 'Open the patient app' })[0]).toHaveAttribute('href', '/patient');
     expect(screen.getAllByRole('link', { name: 'Open the clinician portal' })[0]).toHaveAttribute('href', '/clinician');
     expect(screen.getByRole('link', { name: 'Five-minute walkthrough' })).toHaveAttribute('href', '/present');
-    expect(screen.getByRole('link', { name: 'Demo controls' })).toHaveAttribute('href', '/demo/controls');
+    expect(screen.getByRole('link', { name: 'Dev' })).toHaveAttribute('href', '/dev');
+    expect(screen.queryByRole('link', { name: /demo controls/i })).not.toBeInTheDocument();
   });
 
   it('says its values are illustrative and its patients fictional, and calls camera angles estimates', () => {
     render(
       <MemoryRouter>
-        <FrontDoor />
+        <HomePage />
       </MemoryRouter>,
     );
     expect(screen.getByText('Values on this page are illustrative.')).toBeInTheDocument();
@@ -46,7 +47,7 @@ describe('front door', () => {
   it('describes each 3D hand for screen readers', () => {
     render(
       <MemoryRouter>
-        <FrontDoor />
+        <HomePage />
       </MemoryRouter>,
     );
     const figures = screen.getAllByRole('img').filter((figure) => /hand/i.test(figure.getAttribute('aria-label') ?? ''));
@@ -57,7 +58,7 @@ describe('front door', () => {
   it('moves the bar out of the way while scrolling down, and brings it back on the way up', async () => {
     render(
       <MemoryRouter>
-        <FrontDoor />
+        <HomePage />
       </MemoryRouter>,
     );
     const bar = () => screen.getByRole('navigation', { name: 'Ntact' }).parentElement!;
@@ -81,7 +82,7 @@ describe('front door', () => {
   it('shows the worklist from the prototype’s own patients, most urgent first', () => {
     render(
       <MemoryRouter>
-        <FrontDoor />
+        <HomePage />
       </MemoryRouter>,
     );
     const names = demoStore.getState().patients.map((patient) => patient.name);
@@ -95,7 +96,7 @@ describe('front door', () => {
   });
 });
 
-describe('demo controls', () => {
+describe('dev', () => {
   it('leads to the app, the portal and the walkthrough, has no judge demo, and keeps the Bluetooth log behind a toggle', () => {
     const adapter = new MockDeviceAdapter({
       getDevice: () => demoStore.getState().device,
@@ -109,12 +110,12 @@ describe('demo controls', () => {
       <MemoryRouter>
         <DeviceProvider adapter={adapter}>
           <ToastProvider>
-            <DemoPage />
+            <DevPage />
           </ToastProvider>
         </DeviceProvider>
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'Demo controls.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Dev.' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Open the walkthrough/ })).toHaveAttribute('href', '/present');
     expect(screen.getByRole('region', { name: 'Preflight check' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/judge|six-scene/i);

@@ -1,6 +1,6 @@
 /**
  * /present: the five-minute walkthrough, one screen per part, in the look of the
- * front door (large serif statements on a soft wash, a floating white bar, pill
+ * home page (large serif statements on a soft wash, a floating white bar, pill
  * buttons, the porcelain hand).
  *
  *   1  Ntact       what the software is, in one statement
@@ -14,7 +14,7 @@
  * camera for the labelled synthetic replay; R resets what was captured here.
  *
  * Nothing on screen is for the presenter only: no notes, no checklist (that is on
- * /demo/controls). Sections 2 and 5 are the real app and portal, not copies, and
+ * /dev). Sections 2 and 5 are the real app and portal, not copies, and
  * section 3 runs the same tracker and engine as the patient app. When the camera
  * cannot be used, the backup is a synthetic sequence, labelled as synthetic on
  * screen and in what it saves.
@@ -34,7 +34,7 @@ import { AssessmentFlow } from '../movement/AssessmentFlow';
 import { Runner } from '../movement/Runner';
 import { SessionReport } from '../movement/SessionReport';
 import { syntheticFreeTracking } from '../movement/syntheticDemo';
-import { ESTIMATE_NOTE, GRADE_WORD } from '../movement/words';
+import { GRADE_WORD } from '../movement/words';
 
 const INK = '#14213D';
 const SOFT = '#5A6479';
@@ -43,7 +43,7 @@ const GOLD = '#ECB424';
 const HAIR = 'rgba(20, 33, 61, 0.1)';
 const BASE = import.meta.env.BASE_URL;
 
-/** The front door's wash, over a ground cool enough for white cards to stand on. */
+/** The home page's wash, over a ground cool enough for white cards to stand on. */
 const GROUND: CSSProperties = {
   background: [
     'radial-gradient(55% 60% at 12% 0%, #D9E3F7 0%, rgba(217, 227, 247, 0) 70%)',
@@ -73,15 +73,14 @@ const HERO_MOVES: readonly PoseStep[] = [
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <p className="flex items-center gap-2 text-[14px] font-semibold" style={{ color: INK }}>
-      <span className="size-2 rounded-full" style={{ background: GOLD }} aria-hidden="true" />
+    <p className="text-[12.5px] font-semibold uppercase tracking-[0.14em]" style={{ color: FAINT }}>
       {children}
     </p>
   );
 }
 
-function Title({ children, as: Tag = 'h2', className }: { children: ReactNode; as?: 'h1' | 'h2'; className?: string }) {
-  return <Tag className={cx('font-display font-normal leading-[1.1] tracking-[-0.012em]', className)} style={{ color: INK }}>{children}</Tag>;
+function Title({ children, as: Tag = 'h2', className, size }: { children: ReactNode; as?: 'h1' | 'h2'; className?: string; size?: string }) {
+  return <Tag className={cx('font-display font-normal leading-[1.1] tracking-[-0.012em]', className)} style={{ color: INK, fontSize: size }}>{children}</Tag>;
 }
 
 const pill = 'inline-flex h-10 items-center gap-2 rounded-full px-4 text-[14px] font-semibold transition-colors';
@@ -149,10 +148,20 @@ function useFramedApp(initial: string) {
   return { ref, src, path, go };
 }
 
-/** Keys pressed inside a framed page still step the walkthrough when they are a clicker's. */
-function forwardClicker(frame: HTMLIFrameElement | null) {
+/**
+ * Gets a framed page ready each time it loads: its scroll bars hidden (the app) or
+ * thinned (the portal), as they would be on a phone, and the keys a presenter's
+ * clicker sends passed up so they still step the walkthrough.
+ */
+function prepareFrame(frame: HTMLIFrameElement | null, scrollbars: 'hidden' | 'thin') {
   const doc = frame?.contentDocument;
   if (!doc) return;
+  const style = doc.createElement('style');
+  style.textContent =
+    scrollbars === 'hidden'
+      ? '*{scrollbar-width:none}*::-webkit-scrollbar{display:none}'
+      : '*{scrollbar-width:thin;scrollbar-color:rgba(20,33,61,0.18) transparent}';
+  doc.head.appendChild(style);
   doc.addEventListener('keydown', (event) => {
     if (event.key === 'PageDown' || event.key === 'PageUp') {
       event.preventDefault();
@@ -164,37 +173,41 @@ function forwardClicker(frame: HTMLIFrameElement | null) {
 // ---------- 1  Ntact ----------
 
 const PARTS: [string, string][] = [
-  ['Touch Assist', 'A sleeve senses pressure at the fingertip; a band turns it into vibration at the wrist.'],
-  ['Sensation test', 'A gentle buzz that grows until it is felt. The level goes to the clinician, never to the screen.'],
+  ['Touch Assist', 'Pressure at the fingertip, felt as vibration at the wrist.'],
+  ['Sensation test', 'A gentle buzz that grows until it is felt. The level goes to the clinician.'],
   ['Movement', 'The camera estimates how far each finger joint bends, and coaches each position.'],
   ['One view for the clinician', 'A worklist ordered by what needs review, with the reasons in plain words.'],
 ];
 
+/** Sizes that shrink with the height of the screen as well as its width, so the first part always fits. */
+const FIT = {
+  title: 'clamp(36px, min(4.2vw, 7vh), 62px)',
+  lead: 'clamp(15px, min(1.2vw, 2.2vh), 17.5px)',
+} as const;
+
 function IntroSection() {
   return (
-    <div className="mx-auto grid h-full max-w-[1320px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 px-8">
-      <div className="hero-in flex flex-col justify-center pb-8 pt-24">
+    <div className="mx-auto grid h-full max-w-[1320px] grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-10 px-8">
+      <div className="hero-in flex min-h-0 flex-col justify-center pb-6 pt-[88px]">
         <Eyebrow>Research prototype</Eyebrow>
-        <Title as="h1" className="mt-5 max-w-[17ch] text-[clamp(40px,4.2vw,60px)] !leading-[1.06]">
+        <Title as="h1" className="mt-[2.2vh] max-w-[17ch] !leading-[1.06]" size={FIT.title}>
           Recovery after a fingertip nerve injury, followed at home.
         </Title>
-        <p className="mt-5 max-w-[48ch] text-[17px] leading-[28px]" style={{ color: SOFT }}>
-          A fingertip wearable and an app. Three short things at home, each doing one job, and one view for the clinician looking
-          after you.
+        <p className="mt-[2.4vh] max-w-[50ch] leading-[1.6]" style={{ color: SOFT, fontSize: FIT.lead }}>
+          A fingertip wearable and an app. Three short things at home, each doing one job, and one view for the clinician looking after
+          you.
         </p>
-        <ol className="mt-8 max-w-[560px] border-t" style={{ borderColor: HAIR }}>
+        <ol className="mt-[3.6vh] grid max-w-[640px] grid-cols-2 gap-x-8">
           {PARTS.map(([title, line], index) => (
-            <li key={title} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 border-b py-3.5" style={{ borderColor: HAIR }}>
-              <span className="nums pt-px text-[13px] font-semibold" style={{ color: FAINT }}>0{index + 1}</span>
-              <span>
-                <span className="block text-[15.5px] font-semibold leading-6" style={{ color: INK }}>{title}</span>
-                <span className="block text-[14.5px] leading-[22px]" style={{ color: SOFT }}>{line}</span>
-              </span>
+            <li key={title} className="border-t py-[1.6vh]" style={{ borderColor: HAIR }}>
+              <span className="nums block text-[12.5px] font-semibold" style={{ color: FAINT }}>0{index + 1}</span>
+              <span className="mt-1 block text-[15.5px] font-semibold leading-6" style={{ color: INK }}>{title}</span>
+              <span className="block text-[14px] leading-[21px]" style={{ color: SOFT }}>{line}</span>
             </li>
           ))}
         </ol>
-        <p className="mt-5 max-w-[560px] text-[12.5px] leading-5" style={{ color: FAINT }}>
-          Research prototype, not a medical device. Fictional patients. {ESTIMATE_NOTE}
+        <p className="mt-[1.6vh] text-[12.5px] leading-5" style={{ color: FAINT }}>
+          Research prototype, not a medical device. Fictional patients. Camera angles are estimates.
         </p>
       </div>
       <div className="relative min-h-0">
@@ -211,7 +224,7 @@ function IntroSection() {
           follow
           label="A hand opening, closing into a fist, opening, bending into a hook and a tabletop, the index finger in gold"
         />
-        <div className="absolute right-0 top-[150px] w-[188px] rounded-[14px] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-14px_rgba(20,33,61,0.28)]">
+        <div className="absolute right-0 top-[18%] w-[188px] rounded-[14px] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-14px_rgba(20,33,61,0.28)]">
           <p className="text-[12px] font-semibold leading-4" style={{ color: FAINT }}>Index finger, middle joint</p>
           <p className="nums mt-0.5 font-display text-[34px] leading-[40px]" style={{ color: INK }}>88°</p>
           <p className="text-[12px]" style={{ color: FAINT }}>Camera estimate, illustrative</p>
@@ -223,24 +236,85 @@ function IntroSection() {
 
 // ---------- 2  The app ----------
 
-const APP_PAGES = [
-  { id: `${BASE}patient`, title: 'Today' },
-  { id: `${BASE}patient/test`, title: 'Sensation test' },
-  { id: `${BASE}patient/movement`, title: 'Physio' },
-  { id: `${BASE}patient/check-in`, title: 'Check-in' },
-  { id: `${BASE}patient/progress`, title: 'Recovery' },
-] as const;
+interface AppPage {
+  id: string;
+  title: string;
+  /** What to say about this screen, shown beside the phone while it is open. */
+  heading: string;
+  steps: string[];
+  note: string;
+}
 
-const TEST_STEPS = [
-  'The fingertip rests on the small disc of the sleeve.',
-  'After a quiet moment it buzzes, very gently at first, a little stronger every few seconds.',
-  'Tap I Feel It as soon as the buzz is felt.',
-  'The level felt is recorded for the clinician. The screen never shows it, so it cannot lead the answer.',
+const APP_PAGES: readonly AppPage[] = [
+  {
+    id: `${BASE}patient`,
+    title: 'Today',
+    heading: 'Today, at a glance',
+    steps: [
+      'The day’s three things: the sensation test, the hand exercises and a short check-in.',
+      'Each takes a minute or two and ticks off when it is done. Nothing is scored.',
+      'Touch Assist shows whether the wearable is passing touch on to the wrist.',
+    ],
+    note: 'Shown as a fictional patient. Nothing here is real patient data.',
+  },
+  {
+    id: `${BASE}patient/test`,
+    title: 'Sensation test',
+    heading: 'The sensation test, with the wearable',
+    steps: [
+      'The fingertip rests on the small disc of the sleeve.',
+      'After a quiet moment it buzzes, very gently at first, a little stronger every few seconds.',
+      'Tap I Feel It as soon as the buzz is felt.',
+      'The level felt is recorded for the clinician. The screen never shows it, so it cannot lead the answer.',
+    ],
+    note: 'Demonstration: the wearable is simulated here, so the test can be shown without it.',
+  },
+  {
+    id: `${BASE}patient/exercise`,
+    title: 'Physio',
+    heading: 'Physio, guided by the camera',
+    steps: [
+      'The movements the therapist has set, each shown first on the porcelain hand.',
+      'The camera follows the finger joints and talks the person through each position, only as far as is comfortable.',
+      'A try is kept only when the hand was seen clearly. One that falls short is explained kindly, not counted.',
+      'Angles are camera estimates, rounded to the nearest degree.',
+    ],
+    note: 'Movement is not sensation: this shows how the fingers bend, not what they feel.',
+  },
+  {
+    id: `${BASE}patient/check-in`,
+    title: 'Check-in',
+    heading: 'The check-in',
+    steps: [
+      'Pain today, from 0 to 10.',
+      'Any new skin problem, such as where the sleeve sits.',
+      'How sensitive to cold the finger has been, and anything else worth noting.',
+      'A new skin problem or a rise in pain is flagged for the clinician, by rules the team sets.',
+    ],
+    note: 'Under a minute. The wording is provisional, for the clinical team to agree.',
+  },
+  {
+    id: `${BASE}patient/progress`,
+    title: 'Recovery',
+    heading: 'Recovery, over the weeks',
+    steps: [
+      'The level felt in each day’s sensation test, over two weeks, a month or three months.',
+      'The pain reported in each check-in.',
+      'Missed and not-felt days are shown as they are, not smoothed over.',
+    ],
+    note: 'It shows what was recorded. It does not predict or score recovery.',
+  },
 ];
 
 function AppSection() {
   const app = useFramedApp(APP_PAGES[0].id);
   const chosen = pageOf(APP_PAGES, app.path);
+  // Settings, help and the like have nothing to add: the last page chosen keeps its notes.
+  const [shown, setShown] = useState<AppPage>(APP_PAGES[0]);
+  const current = APP_PAGES.find((page) => page.id === chosen);
+  useEffect(() => {
+    if (current) setShown(current);
+  }, [current]);
   return (
     <div className="mx-auto flex h-full max-w-[1320px] items-center justify-center gap-[clamp(40px,6vw,96px)] px-8 pb-6 pt-24">
       <div className="relative shrink-0 rounded-[48px] bg-[#0C1528] p-[10px] shadow-[0_40px_80px_-36px_rgba(20,33,61,0.55)]" style={{ height: 'min(780px, calc(100dvh - 128px))', width: 395 }}>
@@ -249,7 +323,7 @@ function AppSection() {
           src={app.src}
           title="The patient app, as a fictional patient"
           allow="camera; fullscreen"
-          onLoad={() => forwardClicker(app.ref.current)}
+          onLoad={() => prepareFrame(app.ref.current, 'hidden')}
           className="block size-full rounded-[38px] bg-white"
         />
       </div>
@@ -263,20 +337,17 @@ function AppSection() {
         <div className="mt-6">
           <Choices label="Show in the phone" options={APP_PAGES} value={chosen} onChange={app.go} />
         </div>
-        <section className="mt-6 rounded-[20px] bg-white px-6 py-5 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-18px_rgba(20,33,61,0.28)]" aria-label="How the sensation test runs">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em]" style={{ color: FAINT }}>The sensation test, with the wearable</p>
+        <section key={shown.id} className="dialog-in mt-6 rounded-[20px] bg-white px-6 py-5 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-18px_rgba(20,33,61,0.28)]" aria-label={shown.heading}>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em]" style={{ color: FAINT }}>{shown.heading}</p>
           <ol className="mt-3 space-y-2.5">
-            {TEST_STEPS.map((step, index) => (
+            {shown.steps.map((step, index) => (
               <li key={step} className="grid grid-cols-[24px_minmax(0,1fr)] gap-x-2 text-[15px] leading-[23px]" style={{ color: INK }}>
                 <span className="nums font-semibold" style={{ color: FAINT }}>{index + 1}</span>
                 {step}
               </li>
             ))}
           </ol>
-          <p className="mt-4 flex items-center gap-2 border-t pt-3 text-[13px] leading-5" style={{ borderColor: HAIR, color: SOFT }}>
-            <span className="size-1.5 shrink-0 rounded-full" style={{ background: GOLD }} aria-hidden="true" />
-            Demonstration: the wearable is simulated here, so the test can be shown without it.
-          </p>
+          <p className="mt-4 border-t pt-3 text-[13px] leading-5" style={{ borderColor: HAIR, color: SOFT }}>{shown.note}</p>
         </section>
       </div>
     </div>
@@ -345,7 +416,6 @@ function GradeMark({ grade }: { grade: 'direct' | 'inferred' | 'unavailable' }) 
     <svg viewBox="0 0 44 26" className="mt-0.5 h-[22px] w-10 shrink-0" aria-hidden="true">
       <path d="M4 22 A18 18 0 0 1 40 22" fill="none" stroke="#DDE3EC" strokeWidth="3" strokeLinecap="round" />
       {grade !== 'unavailable' ? <path d="M4 22 A18 18 0 0 1 31 6.5" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" strokeDasharray={grade === 'inferred' ? '1 5' : undefined} /> : null}
-      {grade !== 'unavailable' ? <circle cx="31" cy="6.5" r="3.4" fill={GOLD} stroke={INK} strokeWidth="1.1" /> : null}
     </svg>
   );
 }
@@ -430,7 +500,7 @@ function ClinicianSection({ patientId }: { patientId: string }) {
             Clinician portal
           </span>
         </div>
-        <iframe ref={portal.ref} src={portal.src} title="The clinician portal" onLoad={() => forwardClicker(portal.ref.current)} className="block min-h-0 w-full flex-1 bg-white" />
+        <iframe ref={portal.ref} src={portal.src} title="The clinician portal" onLoad={() => prepareFrame(portal.ref.current, 'thin')} className="block min-h-0 w-full flex-1 bg-white" />
       </div>
     </div>
   );
@@ -504,7 +574,7 @@ export function PresentPage() {
       {/* The bar: the parts, the source, and a quiet line for how far through. */}
       <div className="absolute inset-x-0 top-4 z-40 px-6">
         <nav className="relative mx-auto flex h-14 max-w-[1320px] items-center gap-4 rounded-[14px] bg-white pl-5 pr-2 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-16px_rgba(20,33,61,0.3)]" aria-label="Walkthrough">
-          <Link to="/demo" className="flex shrink-0 items-center gap-2 text-[17px] font-bold tracking-[-0.02em]" aria-label="Ntact: back to the front door">
+          <Link to="/home" className="flex shrink-0 items-center gap-2 text-[17px] font-bold tracking-[-0.02em]" aria-label="Ntact: home">
             <BridgeMark />
             Ntact
           </Link>
@@ -529,9 +599,8 @@ export function PresentPage() {
               onClick={toggleBackup}
               aria-pressed={backup}
               title="Switch between the camera and the labelled synthetic replay (B)"
-              className={cx('mr-1 flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors', backup ? 'bg-[#FCF1D2]' : 'hover:bg-[#F1F4F8]')}
+              className={cx('mr-1 flex h-9 items-center rounded-full px-3.5 text-[13px] font-semibold transition-colors', backup ? 'bg-[#F1F4F8]' : 'hover:bg-[#F1F4F8]')}
             >
-              <span className={cx('size-1.5 rounded-full', backup ? 'bg-[#ECB424]' : 'bg-[#2F8F5B]')} aria-hidden="true" />
               {backup ? 'Synthetic replay' : 'Camera'}
             </button>
             <button type="button" onClick={() => setConfirmReset(true)} aria-label="Reset the walkthrough (R)" title="Reset the walkthrough (R)" className={tool}>

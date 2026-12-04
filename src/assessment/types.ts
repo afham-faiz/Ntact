@@ -166,6 +166,12 @@ export interface RepRecord {
   view: HandView | null;
   /** Share of this repetition's frames that were usable, 0 to 1. */
   usable: number;
+  /**
+   * Held at the person's own end range, short of the target position: the movement
+   * stalled there, after being asked once to go a little further. A measurement of
+   * how far they moved today. Absent otherwise.
+   */
+  ownLimit?: boolean;
 }
 
 export interface JointSummary {
@@ -185,6 +191,8 @@ export interface JointSummary {
 
 export interface SessionSummary {
   validReps: number;
+  /** Of the valid repetitions, how many were held at the person's own end range, short of the target. Absent in older records. */
+  ownLimitReps?: number;
   rejectedReps: number;
   targetReps: number;
   /** The target number of valid repetitions was reached. Says nothing about how the hand is doing. */

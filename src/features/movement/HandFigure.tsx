@@ -18,6 +18,7 @@ import { recommendedView, type ResolvedAssessment } from '../../assessment/defin
 import type { CameraSetup } from '../../assessment/types';
 import { usePrefersReducedMotion } from '../../app/hooks';
 import { Hand3D } from '../../components/hand3d';
+import { HandStage } from '../../components/hand3d/HandPicture';
 import { POSES, oneFingerPose, oppositionPose as oppositionPose3D, type HandPose3D, type PoseStep } from '../../components/hand3d/poses';
 import { cx } from '../../components/ui';
 import type { Finger, Hand } from '../../domain/types';
@@ -139,16 +140,11 @@ function guideHighlight(setup: ResolvedAssessment): Finger | null {
 const mirrored = (hand: Hand): Hand => (hand === 'right' ? 'left' : 'right');
 
 /** The porcelain hand is white, so it always stands on a tinted stage of its own, never on a white card. */
-const STAGE = {
-  light: 'linear-gradient(180deg, #EEF2F8 0%, #D5DDEA 100%)',
-  dark: 'linear-gradient(180deg, #1C2C52 0%, #0E1A33 100%)',
-} as const;
-
 function Stage({ tone, children, className }: { tone: 'light' | 'dark'; children: ReactNode; className?: string }) {
   return (
-    <div className={cx('relative aspect-square w-full overflow-hidden rounded-[20px]', className)} style={{ background: STAGE[tone], boxShadow: tone === 'light' ? 'inset 0 0 0 1px rgba(20,33,61,0.06)' : 'inset 0 0 0 1px rgba(255,255,255,0.08)' }}>
+    <HandStage tone={tone} className={cx('aspect-square w-full rounded-[20px]', className)}>
       {children}
-    </div>
+    </HandStage>
   );
 }
 

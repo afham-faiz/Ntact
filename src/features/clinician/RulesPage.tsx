@@ -154,7 +154,6 @@ export function RulesPage() {
               <div key={rule.key} className={cx('grid gap-x-10 gap-y-4 px-6 py-5 lg:grid-cols-[minmax(0,1fr)_auto]', !enabled && 'opacity-60')}>
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[16px] font-bold leading-6 text-ink">
-                    <span className={cx('size-2.5 shrink-0 rounded-[2px]', level === 'RED' ? 'bg-wine-600' : 'bg-amber-500')} aria-hidden="true" />
                     {RULE_LABEL[rule.id]}
                     <span className="nums text-[13px] font-medium text-ink-soft">
                       {enabled ? `${count} pending now` : 'switched off'}

@@ -4,34 +4,10 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Hand3DOptions } from './index';
 import { poseAt, resolvePose } from './poses';
-import { applyPose, extendForearm, rigOf, tint, type Rig } from './rig';
-
-const MODEL_URL = `${import.meta.env.BASE_URL}models/hand/right.glb`;
-const PORCELAIN = '#F2F3F6';
-const GOLD = '#ECB424';
-
-let modelPromise: Promise<THREE.Object3D> | null = null;
-function loadModel(): Promise<THREE.Object3D> {
-  modelPromise ??= new GLTFLoader()
-    .loadAsync(MODEL_URL)
-    .then((gltf) => {
-      // Once, before any copies: every hand shares this geometry until it takes its own.
-      gltf.scene.traverse((object) => {
-        if ((object as THREE.SkinnedMesh).isSkinnedMesh) extendForearm((object as THREE.SkinnedMesh).geometry);
-      });
-      return gltf.scene;
-    })
-    .catch((error: unknown) => {
-      modelPromise = null;
-      throw error;
-    });
-  return modelPromise;
-}
+import { applyPose, type Rig } from './rig';
+import { lightScene, loadModel, mountHand, placeHand } from './scene';
 
 function prefersReducedMotion() {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -95,26 +71,9 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
     host.appendChild(canvas);
 
     const scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const environment = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = environment.texture;
-    const key = new THREE.DirectionalLight('#FFFFFF', 1.4);
-    key.position.set(0.5, 0.8, 1.2);
-    const rim = new THREE.DirectionalLight('#BFD0FF', 0.9);
-    rim.position.set(-1, 0.4, -0.8);
-    scene.add(key, rim);
-
-    // Mirror (for a left hand) > turn (yaw) > upright (palm to camera, fingers up) > model.
-    const mirror = new THREE.Group();
-    const turner = new THREE.Group();
-    const upright = new THREE.Group();
-    mirror.scale.x = side === 'left' ? -1 : 1;
-    upright.quaternion
-      .setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI)
-      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
-    mirror.add(turner);
-    turner.add(upright);
-    scene.add(mirror);
+    const unlight = lightScene(scene, renderer);
+    const { turner, upright } = mountHand(scene, side);
+    let unplace: (() => void) | null = null;
 
     // Framed so the hand rises from the bottom edge, with the whole of `view` in sight however wide the space.
     const camera = new THREE.PerspectiveCamera(24, 1, 0.01, 10);
@@ -187,24 +146,9 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
     loadModel()
       .then((source) => {
         if (disposed) return;
-        const model = cloneSkinned(source);
-        rig = rigOf(model);
-        rig.mesh.frustumCulled = false;
-        // Each hand gets its own copy of the geometry, so each can light a different digit.
-        rig.mesh.geometry = rig.mesh.geometry.clone();
-        rig.mesh.geometry.setAttribute('color', tint(rig, PORCELAIN, GOLD, highlight));
-        rig.mesh.material = new THREE.MeshPhysicalMaterial({
-          color: '#FFFFFF',
-          vertexColors: true,
-          roughness: 0.42,
-          clearcoat: 0.3,
-          clearcoatRoughness: 0.35,
-          sheen: 0.4,
-          sheenColor: new THREE.Color('#FFFFFF'),
-        });
-        const centre = rig.rest['middle-finger-metacarpal'].position.clone().lerp(rig.rest['middle-finger-tip'].position, 0.35);
-        model.position.copy(centre).negate();
-        upright.add(model);
+        const placed = placeHand(source, upright, highlight);
+        rig = placed.rig;
+        unplace = placed.dispose;
         resize();
         draw(performance.now());
         setReady(true);
@@ -219,12 +163,8 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
       watcher?.disconnect();
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('pointermove', onPointer);
-      if (rig) {
-        rig.mesh.geometry.dispose();
-        (rig.mesh.material as THREE.Material).dispose();
-      }
-      environment.dispose();
-      pmrem.dispose();
+      unplace?.();
+      unlight();
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();

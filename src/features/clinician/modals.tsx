@@ -6,7 +6,6 @@ import { demoStore, todayKey } from '../../demo/store';
 import { ESTIMATE_LABEL, SEGMENT_LABEL } from '../../domain/recoveryEstimate';
 import { LEVEL_LABEL, RULE_LABEL } from '../../domain/triage';
 import type { FingerSegment, Patient, TriageFlag } from '../../domain/types';
-import { LEVEL_STYLE } from './parts';
 
 export const LOCAL_ONLY = 'Saved in this browser only. Nothing is sent to a clinician, to the patient or to a server.';
 
@@ -59,7 +58,6 @@ export function RecordReviewModal({
       <ul className="space-y-2">
         {flags.map((flag) => (
           <li key={flag.id} className="flex items-start gap-2.5 rounded-[10px] bg-canvas px-3 py-2.5">
-            <span className={cx('mt-1.5 size-2 shrink-0 rounded-full', LEVEL_STYLE[flag.level].bar)} aria-hidden="true" />
             <span className="min-w-0">
               <span className="block text-[13.5px] font-bold leading-5 text-ink">
                 {RULE_LABEL[flag.ruleId]}

@@ -47,7 +47,6 @@ export const POSES: Record<PoseName, HandPose3D> = {
   'straight-fist': uniform({ mcp: 85, pip: 95, dip: 0, spread: 0 }, { cmcFlex: 14, cmcAcross: 26, mcp: 30, ip: 30 }),
 };
 
-/** `t` of the way from `a` to `b`; the thumb goes `thumbT` of the way, `t` unless given. */
 /**
  * The thumb brought to one fingertip, that finger coming in to meet it: tip to tip,
  * pad to pad. Solved on the model itself so the thumb meets the finger without
@@ -73,6 +72,7 @@ export function oneFingerPose(finger: LongFinger): HandPose3D {
   return pose;
 }
 
+/** `t` of the way from `a` to `b`; the thumb goes `thumbT` of the way, `t` unless given. */
 export function mixPoses(a: HandPose3D, b: HandPose3D, t: number, thumbT = t): HandPose3D {
   const m = (x: number, y: number) => x + (y - x) * t;
   const n = (x: number, y: number) => x + (y - x) * thumbT;
@@ -107,7 +107,8 @@ export const MOVE_SECONDS = 0.9;
 
 const smooth = (k: number) => k * k * (3 - 2 * k);
 
-function flexion(pose: HandPose3D) {
+/** How bent a hand is overall: the sum of every long finger's joint angles. */
+export function flexion(pose: HandPose3D) {
   return LONG_FINGERS.reduce((sum, finger) => sum + pose.fingers[finger].mcp + pose.fingers[finger].pip + pose.fingers[finger].dip, 0);
 }
 
@@ -140,6 +141,45 @@ export function poseAt(sequence: readonly PoseStep[], seconds: number): HandPose
     time -= step.hold;
   }
   return resolvePose(sequence[sequence.length - 1].pose);
+}
+
+/** One moment of a synthetic performance: the hand is in `pose` at `at` seconds. */
+export interface RigKey {
+  at: number;
+  pose: HandPose3D;
+}
+
+/**
+ * A synthetic performance by the porcelain hand: the moves, and how it stands to
+ * the camera. Played by the synthetic replay, which draws the hand and reads its
+ * joints as landmarks. Nothing here was measured from a person.
+ */
+export interface RigScript {
+  keys: RigKey[];
+  side: 'left' | 'right';
+  /** Degrees about the vertical axis, as for `Hand3D`: 0 palm to camera. */
+  yaw: number;
+  /** Small tilts, in degrees, so the hand is not held impossibly square to the lens. */
+  pitch: number;
+  roll: number;
+  /** Starts again from the beginning when it reaches the end. */
+  loop: boolean;
+}
+
+/** The pose `seconds` into a script. Between keys the fingers lead and the thumb follows, as in `moveProgress`. */
+export function rigPoseAt(keys: readonly RigKey[], seconds: number): HandPose3D {
+  if (keys.length === 0) return POSES.open;
+  if (seconds <= keys[0].at) return keys[0].pose;
+  for (let index = 1; index < keys.length; index += 1) {
+    const to = keys[index];
+    if (seconds > to.at) continue;
+    const from = keys[index - 1];
+    const span = to.at - from.at;
+    if (span <= 0) return to.pose;
+    const progress = moveProgress((seconds - from.at) / span, flexion(to.pose) > flexion(from.pose));
+    return mixPoses(from.pose, to.pose, progress.fingers, progress.thumb);
+  }
+  return keys[keys.length - 1].pose;
 }
 
 /** Bone names of the model (WebXR hand joints) that belong to a digit, beyond its knuckle. */

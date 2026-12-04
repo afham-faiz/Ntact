@@ -8,6 +8,7 @@
  * per-frame work off React's render path: the canvas is painted directly, and the
  * screen is only told when something it shows has changed.
  */
+import type { RigScript } from '../../components/hand3d/poses';
 import { viewAdvice, type ResolvedAssessment } from '../../assessment/definitions';
 import { AssessmentEngine, type EngineState } from '../../assessment/engine';
 import { TRACKING_DEFAULTS } from '../../assessment/session';
@@ -31,7 +32,7 @@ import { Cues } from './cues';
  *   movement  the movement keeps falling short of the position the assessment is set to recognise
  *   hold      the position is reached but let go before the hold is complete
  */
-export type HelpKind = 'position' | 'tracking' | 'movement' | 'hold';
+export type HelpKind = 'position' | 'tracking' | 'movement' | 'hold' | 'rest';
 
 const HELP_AFTER = { positionMs: 10_000, readyMs: 16_000, shortfalls: 2, briefHolds: 2 } as const;
 
@@ -90,12 +91,21 @@ export interface RunOptions {
   cameraSetup: CameraSetup;
   facing: Facing;
   /** A recording to play instead of opening the camera. */
-  recording?: LandmarkRecording | null;
+  recording?: Replay | null;
   loopRecording?: boolean;
   /** Collect the landmarks of this session so they can be exported. Landmarks only, never the picture. */
   capture?: boolean;
+  /** What this person usually holds in this assessment, from their own earlier camera sessions. Decides whether to encourage. */
+  reference?: number | null;
   onFinished?(result: RunResult): void;
 }
+
+/**
+ * A recording to play, and for a synthetic one, the porcelain hand's script for it.
+ * With WebGL the hand performs the script and is drawn under the overlay; without,
+ * the recording's own landmarks play. The script is in memory only, never saved.
+ */
+export type Replay = LandmarkRecording & { rig?: RigScript };
 
 export interface RunResult {
   reps: RepRecord[];
@@ -160,7 +170,7 @@ export class LiveRun {
 
   constructor(options: RunOptions) {
     this.options = options;
-    this.engine = options.setup ? new AssessmentEngine(options.setup) : null;
+    this.engine = options.setup ? new AssessmentEngine(options.setup, {}, { reference: options.reference ?? null }) : null;
     this.adviseView();
   }
 
@@ -187,6 +197,7 @@ export class LiveRun {
     if (waiting === null) this.waitingSince = null;
     else if (this.waitingSince?.phase !== waiting) this.waitingSince = { phase: waiting, at: now };
 
+    if (state.advice === 'rest') return 'rest';
     if ((state.rejectedBy['target-not-reached'] ?? 0) >= HELP_AFTER.shortfalls) return 'movement';
     if ((state.rejectedBy['hold-too-short'] ?? 0) + (state.rejectedBy.unsteady ?? 0) >= HELP_AFTER.briefHolds) return 'hold';
     if (this.waitingSince?.phase === 'position' && now - this.waitingSince.at > HELP_AFTER.positionMs) {
@@ -230,7 +241,12 @@ export class LiveRun {
     let source: FrameSource;
     try {
       if (recording) {
-        source = new ReplaySource(recording, loopRecording ?? false);
+        const performed = recording.rig ? await this.rigSource(recording.rig, recording.aspect) : null;
+        if (this.disposed || generation !== this.generation) {
+          performed?.close?.();
+          return;
+        }
+        source = performed ?? new ReplaySource(recording, loopRecording ?? false);
       } else {
         const video = this.video;
         if (!video) throw new CameraError('failed', 'No picture element.');
@@ -270,6 +286,18 @@ export class LiveRun {
     });
     this.publish({ status: 'live' });
     this.loop.start();
+  }
+
+  /** The porcelain hand performing a script, drawn in the stage. Null without WebGL or the model. */
+  private async rigSource(script: RigScript, aspect: number): Promise<FrameSource | null> {
+    const stage = this.stage;
+    if (!stage) return null;
+    try {
+      const { RigReplaySource } = await import('../../components/hand3d/rigReplay');
+      return await RigReplaySource.create(script, stage, aspect);
+    } catch {
+      return null;
+    }
   }
 
   private onFrame(frame: TrackedFrame, perf: PerfStats, observations: Parameters<RecordingBuilder['push']>[1]): void {
@@ -363,7 +391,6 @@ export class LiveRun {
       active: state ? state.blockers.filter((blocker) => blocker !== 'not-at-start').length === 0 : frame.quality.ok,
       now: frame.t,
       pulseAt: this.pulseAt,
-      // A replay has no camera picture: the landmarks alone are drawn, on the dark stage, as the camera would show them.
     });
   }
 
@@ -382,7 +409,7 @@ export class LiveRun {
   /** Throws away what has been recorded so far and begins again, keeping the camera on. */
   restart(): void {
     if (!this.options.setup) return;
-    this.engine = new AssessmentEngine(this.options.setup);
+    this.engine = new AssessmentEngine(this.options.setup, {}, { reference: this.options.reference ?? null });
     this.adviseView();
     this.pulseAt = null;
     this.finished = false;

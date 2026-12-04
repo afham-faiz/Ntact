@@ -102,8 +102,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, frame: TrackedFrame |
   // A ring that opens out from the palm when a repetition is recorded.
   if (pulseAt !== null && now - pulseAt < 800) {
     const t = (now - pulseAt) / 800;
-    ctx.strokeStyle = `rgba(${GOLD}, ${0.8 * (1 - t)})`;
-    ctx.lineWidth = Math.max(1.5, core * 1.6 * (1 - t));
+    ctx.strokeStyle = `rgba(${WHITE}, ${0.7 * (1 - t)})`;
+    ctx.lineWidth = Math.max(1.2, core * 1.2 * (1 - t));
     ctx.beginPath();
     ctx.arc(palm.x, palm.y, size * (0.5 + t * 1.9), 0, Math.PI * 2);
     ctx.stroke();
@@ -125,25 +125,23 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, frame: TrackedFrame |
     }
   }
 
-  // Joints.
+  // Joints: small and white, so the hand reads before the drawing does. Gold stays on the bones being assessed.
   for (let index = 0; index < p.length; index += 1) {
-    const finger = fingerOfLandmark(index);
-    const gold = finger !== null && assessed.has(finger);
     const hidden = frame.hidden?.[index] ?? false;
-    const tip = index !== 0 && index % 4 === 0;
-    const radius = core * (tip ? 1.05 : 0.95);
+    const radius = core * 0.72;
     ctx.beginPath();
-    ctx.arc(p[index].x, p[index].y, radius + 1.2, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(${SHADE}, ${0.6 * strength})`;
+    ctx.arc(p[index].x, p[index].y, radius + 1, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${SHADE}, ${0.45 * strength})`;
     ctx.fill();
     ctx.beginPath();
     ctx.arc(p[index].x, p[index].y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = hidden ? `rgba(160, 170, 190, ${0.75 * strength})` : `rgba(${gold ? GOLD : WHITE}, ${strength})`;
+    ctx.fillStyle = hidden ? `rgba(160, 170, 190, ${0.75 * strength})` : `rgba(${WHITE}, ${strength})`;
     ctx.fill();
   }
 
-  // The focus digit's joints: a ring whose style says how the joint was seen, and its angle.
-  if (focus && frame.joints) {
+  // In the debug view only: the focus digit's joints ringed by how each was seen, with its angle beside the hand.
+  // Everyone else reads the angles from the panel beside the picture, not from labels hung on the fingers.
+  if (debug && focus && frame.joints) {
     const labelSize = Math.min(15, Math.max(11, size * 0.085));
     const ring = core * 2.4;
     const wanted: { at: ScreenPoint; text: string; grade: Grade }[] = [];

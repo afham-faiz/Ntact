@@ -106,31 +106,19 @@ const GUIDE_STAGE: Record<EnginePhase, GuideStage> = {
 const CUE_FOR: Record<GuideStage, 'start' | 'move' | 'hold' | 'release'> = { start: 'start', move: 'move', hold: 'hold', return: 'release' };
 
 /** The hold as a ring that fills, with the count of valid repetitions inside it. Sits on the camera picture. */
-function HoldRing({ state, size = 78 }: { state: EngineState | null; size?: number }) {
-  const radius = 34;
-  const circumference = 2 * Math.PI * radius;
+/** Repetitions so far, and under them a thin line: how far the movement has come, then how long it has been held. */
+function HoldRing({ state }: { state: EngineState | null }) {
   const holding = state?.phase === 'holding' || state?.phase === 'release';
-  const amount = holding ? (state?.holdProgress ?? 0) : (state?.progress ?? 0);
+  const amount = Math.min(1, Math.max(0, holding ? (state?.holdProgress ?? 0) : (state?.progress ?? 0)));
   return (
-    <div className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 80 80" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
-        <circle cx="40" cy="40" r={radius} fill="rgb(21 23 27 / 0.72)" stroke="rgb(255 255 255 / 0.22)" strokeWidth="5" />
-        <circle
-          cx="40"
-          cy="40"
-          r={radius}
-          fill="none"
-          stroke={holding ? '#ECB424' : 'rgb(255 255 255 / 0.7)'}
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - Math.min(1, Math.max(0, amount)))}
-        />
-      </svg>
-      <span className="relative text-center leading-none text-white">
-        <span className="display nums block text-[26px]">{state?.validReps ?? 0}</span>
-        <span className="nums mt-0.5 block text-[11px] font-semibold text-white/70">of {state?.targetReps ?? 0}</span>
-      </span>
+    <div className="w-[112px] rounded-[14px] bg-white/95 px-3 pb-2.5 pt-2 text-ink shadow-soft">
+      <p className="nums flex items-baseline gap-1.5 leading-none">
+        <span className="display text-[24px]">{state?.validReps ?? 0}</span>
+        <span className="text-[12px] font-semibold text-ink-soft">of {state?.targetReps ?? 0}</span>
+      </p>
+      <div className="mt-2 h-1 overflow-hidden rounded-full bg-ink/10" aria-hidden="true">
+        <div className={cx('h-full rounded-full transition-[width] duration-150', holding ? 'bg-ink' : 'bg-ink/35')} style={{ width: `${amount * 100}%` }} />
+      </div>
     </div>
   );
 }
@@ -157,7 +145,6 @@ function JointDial({ label, reading }: { label: string; reading: JointReading | 
     return `M${a.x.toFixed(2)} ${a.y.toFixed(2)} A${radius} ${radius} 0 0 ${to > from ? 1 : 0} ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
   };
   const ticks = [-20, 0, 20, 40, 60, 80, 100, 120];
-  const needle = shown ? at(reading.deg, radius) : null;
   return (
     <div className="min-w-0 text-center">
       <svg viewBox="0 0 100 58" className="mx-auto block w-full max-w-[124px] short:max-w-[92px]" aria-hidden="true">
@@ -169,7 +156,6 @@ function JointDial({ label, reading }: { label: string; reading: JointReading | 
           return <line key={tick} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={tick === 0 ? '#14213D' : '#97A1B5'} strokeWidth={major ? 1.3 : 0.9} />;
         })}
         {shown ? <path d={arc(0, reading.deg)} fill="none" stroke="#14213D" strokeWidth="3" strokeLinecap="round" strokeDasharray={grade === 'inferred' ? '1 5.5' : undefined} /> : null}
-        {needle ? <circle cx={needle.x} cy={needle.y} r="4.2" fill="#ECB424" stroke="#14213D" strokeWidth="1.3" /> : null}
         <text x={centreX} y={centreY + 1} textAnchor="middle" fontSize="19" fontWeight="700" fill={shown ? '#14213D' : '#97A1B5'} className="nums">
           {shown ? `${reading.deg}°` : '–'}
         </text>
@@ -196,8 +182,7 @@ function StatusChip({ snapshot }: { snapshot: LiveSnapshot }) {
   const good = state === 'tracking' && (tracking?.usable ?? false);
   const text = state === 'lost' ? 'Looking for a hand' : state === 'holding' ? 'Finding hand again' : good ? 'Tracking' : 'Hand found';
   return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-[12.5px] font-bold leading-4 text-ink shadow-soft" role="status">
-      <span className={cx('size-2 rounded-full', good ? 'bg-green-500' : state === 'lost' ? 'bg-ink/25' : 'bg-amber-400')} aria-hidden="true" />
+    <span className={cx('inline-flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-[12.5px] font-bold leading-4 shadow-soft', good ? 'text-ink' : 'text-ink-soft')} role="status">
       {text}
       {tracking?.view && state !== 'lost' ? <span className="font-medium text-ink-soft">{VIEW_NAME[tracking.view]}</span> : null}
     </span>
@@ -300,15 +285,29 @@ interface HelpContent {
 
 function helpContent(kind: HelpKind, setup: ResolvedAssessment, camera: CameraSetup, shortfalls: number): HelpContent {
   const advice = viewAdviceFor(setup, camera);
+  if (kind === 'rest') {
+    return {
+      title: 'Your hand may be tired',
+      lead: 'The last movements have been smaller than your first. That often means the hand needs a rest. Stopping here is fine: what is recorded is kept.',
+      tips: [
+        'Rest your hand on the table for a minute. You can carry on afterwards if you want to.',
+        'Never push through pain. Stop if anything hurts.',
+        'Your therapist sees how far each movement went, and can change how many are asked for.',
+      ],
+      stage: 'start',
+      finishFirst: true,
+    };
+  }
   if (kind === 'movement') {
     return {
       title: 'Only go as far as is comfortable',
       lead: 'You do not have to reach the full position. Never push or force a finger, and stop if it hurts.',
       tips: [
-        'This assessment is set to recognise a certain amount of movement. If yours is smaller today, that is useful for your therapist to know. It is not a failure.',
+        'Move as far as is comfortable and stay there. The app asks once if a little more is comfortable, then records where you stopped as your range today.',
+        'If yours is smaller today, that is useful for your therapist to know. It is not a failure.',
         shortfalls > 0
           ? `${shortfalls === 1 ? 'One try has' : `${shortfalls} tries have`} been saved as “did not reach the set position”, with how far the movement went.`
-          : 'A try that falls short is saved as “did not reach the set position”, with how far the movement went.',
+          : 'A try that comes back before it settles is saved as “did not reach the set position”, with how far it went.',
         'You can finish here. Your therapist can see what was recorded and can change the setting.',
       ],
       stage: undefined,
@@ -368,9 +367,8 @@ function HelpSheet({ content, setup, hand, camera, onCarryOn, onFinish }: { cont
         </div>
         <ul className="mt-4 space-y-2.5 border-t border-line-soft pt-4">
           {content.tips.map((tip) => (
-            <li key={tip} className="flex gap-3 text-[14.5px] leading-[21px] text-ink">
-              <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-mint" aria-hidden="true" />
-              <span>{tip}</span>
+            <li key={tip} className="text-[14.5px] leading-[21px] text-ink">
+              {tip}
             </li>
           ))}
         </ul>
@@ -389,6 +387,7 @@ function HelpSheet({ content, setup, hand, camera, onCarryOn, onFinish }: { cont
 }
 
 const OFFER_WORD: Record<HelpKind, string> = {
+  rest: 'Time for a rest?',
   movement: 'Finding the movement difficult?',
   hold: 'Finding it hard to hold?',
   position: 'Not getting started?',
@@ -436,13 +435,15 @@ export interface RunnerProps {
   onUseBackup?(): void;
   /** Follow whichever hand the camera sees, instead of expecting `hand`, which is then only the first guess. */
   detectHand?: boolean;
+  /** What this person usually holds in this assessment, from their own earlier camera sessions. Decides whether to encourage. */
+  reference?: number | null;
   className?: string;
 }
 
 const iconButton = 'glass grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-white';
 const card = 'glass rounded-[22px] px-4 py-3.5 short:rounded-[18px] short:px-3 short:py-2';
 
-export function Runner({ setup, hand: expected, title, recording = null, audience, autoStart = false, allowDebug = false, debugInitially = false, onClose, onFinished, onUseBackup, detectHand = false, className }: RunnerProps) {
+export function Runner({ setup, hand: expected, title, recording = null, audience, autoStart = false, allowDebug = false, debugInitially = false, onClose, onFinished, onUseBackup, detectHand = false, reference = null, className }: RunnerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -477,6 +478,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
       facing: choices.current.facing,
       recording,
       capture: allowDebug,
+      reference,
       onFinished: (result) => finishedRef.current(result),
     });
     created.attach(videoRef.current, canvasRef.current, stageRef.current);
@@ -489,7 +491,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
       created.dispose();
       setRun(null);
     };
-  }, [attempt, setup, expected, detectHand, recording, allowDebug]);
+  }, [attempt, setup, expected, detectHand, recording, allowDebug, reference]);
 
   const snapshot = useSyncExternalStore(run?.subscribe ?? NO_SUBSCRIPTION, run?.getSnapshot ?? IDLE_SNAPSHOT, run?.getSnapshot ?? IDLE_SNAPSHOT);
 
@@ -572,7 +574,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
             </p>
           ) : null}
         </div>
-        <span className={cx('shrink-0 rounded-full px-3 py-1 text-[12px] font-bold leading-5', recording ? 'border border-dashed border-ink/40 text-ink-soft' : 'bg-mint text-ink')}>
+        <span className={cx('shrink-0 rounded-full px-3 py-1 text-[12px] font-bold leading-5', recording ? 'border border-dashed border-ink/40 text-ink-soft' : 'bg-ink text-white')}>
           {recording ? 'Synthetic replay' : 'Live camera'}
         </span>
       </header>
@@ -597,8 +599,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
               </div>
               <div className="absolute right-3 top-3 flex flex-col items-end gap-2">
                 {setup ? (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-[12.5px] font-bold leading-4 text-ink shadow-soft">
-                    <span className={cx('size-2 rounded-full', recordingNow ? 'bg-wine-600' : 'bg-ink/25')} aria-hidden="true" />
+                  <span className={cx('inline-flex items-center rounded-full bg-white/95 px-3 py-1.5 text-[12.5px] font-bold leading-4 shadow-soft', recordingNow ? 'text-ink' : 'text-ink-soft')}>
                     {engine?.paused ? 'Paused' : recordingNow ? 'Recording estimates' : 'Standing by'}
                   </span>
                 ) : null}
@@ -621,7 +622,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
 
               <div className="absolute inset-x-3 bottom-3 flex flex-col items-center gap-2">
                 {wrongHand ? (
-                  <p className="rounded-full bg-amber-100 px-3.5 py-1.5 text-center text-[12.5px] font-bold leading-4 text-amber-700">
+                  <p className="rounded-full bg-white/95 px-3.5 py-1.5 text-center text-[12.5px] font-bold leading-4 text-amber-700 shadow-soft">
                     This looks like your {snapshot.tracking?.side} hand. This assessment is set for your {hand} hand.
                   </p>
                 ) : advisory ? (
@@ -636,7 +637,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
                     key={banner}
                     className={cx(
                       'cue-in w-fit max-w-full rounded-[18px] px-5 py-3 text-center text-[clamp(16px,2.5cqw,21px)] font-bold leading-[1.25] shadow-raised',
-                      tone === 'good' ? 'bg-mint text-ink' : tone === 'active' ? 'bg-white text-ink' : tone === 'caution' ? 'bg-amber-100 text-amber-700' : 'bg-navy-950/80 text-white',
+                      tone === 'good' || tone === 'active' ? 'bg-white text-ink' : tone === 'caution' ? 'bg-white text-amber-700' : 'bg-navy-950/80 text-white',
                     )}
                     role="status"
                     aria-live="polite"
@@ -686,7 +687,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
                   </div>
 
                   {advice ? (
-                    <div className="mt-3 rounded-[16px] bg-mint-soft px-4 py-3">
+                    <div className="mt-3 rounded-[16px] bg-floor px-4 py-3">
                       <p className="text-[12.5px] font-bold leading-4 text-amber-700">{VIEW_NAME[advice.view]}</p>
                       <p className="mt-0.5 text-[14.5px] leading-[21px] text-ink">{advice.place}</p>
                       {advice.caution ? <p className="mt-1.5 text-[13px] leading-5 text-amber-700">{advice.caution}</p> : null}
@@ -829,7 +830,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
               </p>
               </div>
               {offered ? (
-                <div className="cue-in flex items-center justify-between gap-3 rounded-[18px] bg-mint-soft px-4 py-3 shadow-soft">
+                <div className="cue-in flex items-center justify-between gap-3 rounded-[18px] bg-white px-4 py-3 shadow-soft">
                   <p className="text-[13.5px] font-semibold leading-5 text-ink">{OFFER_WORD[offered]}</p>
                   <Button variant="primary" size="sm" onClick={() => openHelp(offered)}>
                     Get help
@@ -847,7 +848,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
                     role="radio"
                     aria-checked={freeDigit === finger}
                     onClick={() => setFreeDigit(finger)}
-                    className={cx('min-h-10 rounded-full px-3.5 text-[13px] font-bold', freeDigit === finger ? 'bg-ink text-mint shadow-button' : 'bg-ink/[0.06] text-ink-soft hover:bg-ink/10')}
+                    className={cx('min-h-10 rounded-full px-3.5 text-[13px] font-bold', freeDigit === finger ? 'bg-ink text-white shadow-button' : 'bg-ink/[0.06] text-ink-soft hover:bg-ink/10')}
                   >
                     {FINGER_NAME[finger]}
                   </button>

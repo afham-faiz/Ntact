@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, ChevronLeft } from 'lucide-react';
 import { useActivePatient } from '../../app/hooks';
-import { HandIllustration } from '../../components/HandIllustration';
-import { Ripples } from '../../components/Ripples';
+import { HandPicture } from '../../components/hand3d/HandPicture';
 import { Button, Segmented, cx } from '../../components/ui';
 import { demoStore, todayKey } from '../../demo/store';
 import type { Finger, Hand } from '../../domain/types';
@@ -69,7 +68,7 @@ export function OnboardingScreen() {
           {Array.from({ length: TOTAL }, (_, index) => (
             <li
               key={index}
-              className={cx('h-1.5 rounded-full transition-all duration-200', index + 1 === step ? 'w-7 bg-mint' : index + 1 < step ? 'w-3 bg-ink/40' : 'w-3 bg-ink/15')}
+              className={cx('h-1.5 rounded-full transition-all duration-200', index + 1 === step ? 'w-7 bg-ink' : index + 1 < step ? 'w-3 bg-ink/40' : 'w-3 bg-ink/15')}
             />
           ))}
         </ol>
@@ -81,15 +80,17 @@ export function OnboardingScreen() {
       <main key={step} className="screen-in no-scrollbar flex-1 px-5 pb-4 frame:min-h-0 frame:overflow-y-auto">
         {step === 1 ? (
           <>
-            <figure className="relative mt-2 overflow-hidden rounded-feature border border-rule bg-paper">
-              <HandIllustration
+            <figure className="mt-2">
+              <HandPicture
                 hand={hand}
                 finger={finger}
-                active
-                className="mx-auto block h-[300px] w-auto pt-2"
-                title="A hand seen from the palm. A dotted path runs from a sleeve on one fingertip to a band at the wrist."
+                tone="dark"
+                yaw={-12}
+                sway
+                className="h-[300px] rounded-feature"
+                label={`A hand seen from the palm, the ${finger === 'thumb' ? 'thumb' : `${finger} finger`} in gold where the sensor sleeve sits`}
               />
-              <figcaption className="border-t border-rule px-4 py-2 text-center text-[12.5px] leading-5 text-ink-soft">Illustration</figcaption>
+              <figcaption className="mt-2 px-1 text-right text-[12.5px] leading-5 text-ink-faint">Illustration</figcaption>
             </figure>
             <h1 className="display mt-6 text-[28px] leading-[1.15] text-ink">Touch, sent somewhere you can feel it.</h1>
             <p className="mt-2.5 text-[16px] leading-6 text-ink-soft">
@@ -102,8 +103,7 @@ export function OnboardingScreen() {
         {step === 2 ? (
           <>
             <div className="surface-deep relative mt-2 grid h-[300px] place-items-center overflow-hidden rounded-feature" aria-hidden="true">
-              <Ripples className="absolute size-[420px]" rings={7} />
-              <span className="relative grid size-[132px] place-items-center rounded-full bg-mint text-[20px] font-bold tracking-[-0.02em] text-ink">
+              <span className="relative grid size-[132px] place-items-center rounded-full bg-white text-[20px] font-bold tracking-[-0.02em] text-ink shadow-[0_20px_40px_-18px_rgb(0_0_0_/_0.55)]">
                 I Feel It
               </span>
             </div>
@@ -116,9 +116,7 @@ export function OnboardingScreen() {
               {['Each result adds a point to your recovery curve.', 'Your therapist can use the curve to follow your progress.', 'Recovery looks different for everyone.'].map(
                 (line) => (
                   <li key={line} className="flex gap-2.5">
-                    <span className="mt-1 grid size-[18px] shrink-0 place-items-center rounded-full bg-floor text-ink">
-                      <Check className="size-3" strokeWidth={3} aria-hidden="true" />
-                    </span>
+                    <Check className="mt-1 size-4 shrink-0 text-ink-soft" strokeWidth={2.5} aria-hidden="true" />
                     {line}
                   </li>
                 ),
@@ -132,16 +130,12 @@ export function OnboardingScreen() {
             <h1 className="display mt-2 text-[28px] leading-[1.15] text-ink">Which finger is wearing the sleeve?</h1>
             <p className="mt-2 text-[15px] leading-6 text-ink-soft">This sets up the pictures in the app. You can change it later.</p>
 
-            <figure className="mt-4 overflow-hidden rounded-feature border border-rule bg-paper">
-              <HandIllustration
-                hand={hand}
-                finger={finger}
-                active={false}
-                showPath={false}
-                className="mx-auto block h-[190px] w-auto pt-2"
-                title={`A ${hand} hand seen from the palm with the sleeve on the ${finger === 'thumb' ? 'thumb' : `${finger} finger`}.`}
-              />
-            </figure>
+            <HandPicture
+              hand={hand}
+              finger={finger}
+              className="mt-4 h-[200px] rounded-feature"
+              label={`A ${hand} hand seen from the palm with the sleeve on the ${finger === 'thumb' ? 'thumb' : `${finger} finger`}, shown in gold`}
+            />
 
             <Segmented<Hand> options={HANDS} value={hand} onChange={(value) => setHand(value)} label="Affected hand" block className="mt-4" />
 

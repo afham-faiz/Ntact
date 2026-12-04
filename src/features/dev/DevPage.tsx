@@ -1,10 +1,11 @@
 /**
- * /demo/controls: switches for showing the prototype, kept apart from the product.
+ * /dev: switches for running the prototype, kept apart from the product and only
+ * linked quietly from the foot of the home page.
  * Ways into the app, the portal and the walkthrough; a check of the camera and
  * model before presenting; the simulated wearable and its scenarios; and, behind
  * a toggle, the Bluetooth log. Nothing here is seen by a patient.
  *
- * In the look of the front door: a floating white bar, serif headings, white cards
+ * In the look of the home page: a floating white bar, serif headings, white cards
  * on a soft wash, pill buttons.
  */
 import { ArrowRight, CaretDown } from '@phosphor-icons/react';
@@ -28,7 +29,6 @@ import { Preflight } from '../present/Preflight';
 const INK = '#14213D';
 const SOFT = '#5A6479';
 const FAINT = '#8A93A6';
-const GOLD = '#ECB424';
 const HAIR = 'rgba(20, 33, 61, 0.1)';
 const CARD = 'rounded-[20px] bg-white shadow-[0_1px_2px_rgba(20,33,61,0.06),0_14px_34px_-20px_rgba(20,33,61,0.28)]';
 
@@ -99,7 +99,7 @@ const SOURCE_OPTIONS: { value: DeviceSource; label: string }[] = [
 
 const selectClass = 'h-10 rounded-full border border-[#14213D]/15 bg-white pl-4 pr-3 text-[14px] font-semibold text-ink hover:border-[#14213D]/45';
 
-export function DemoPage() {
+export function DevPage() {
   const state = useDemoState();
   const today = useToday();
   const device = useDevice();
@@ -122,12 +122,12 @@ export function DemoPage() {
       <div className="fixed inset-x-0 top-4 z-40 px-6">
         <nav className="mx-auto flex h-14 max-w-[1200px] items-center justify-between rounded-[14px] bg-white pl-5 pr-2 shadow-[0_1px_2px_rgba(20,33,61,0.06),0_10px_30px_-16px_rgba(20,33,61,0.3)]" aria-label="Ntact">
           <span className="flex items-center gap-3">
-            <Link to="/demo" className="flex items-center gap-2 text-[17px] font-bold tracking-[-0.02em]" aria-label="Ntact: back to the front door">
+            <Link to="/home" className="flex items-center gap-2 text-[17px] font-bold tracking-[-0.02em]" aria-label="Ntact: home">
               <BridgeMark />
               Ntact
             </Link>
             <span className="h-5 w-px" style={{ background: HAIR }} aria-hidden="true" />
-            <span className="text-[14px] font-semibold" style={{ color: FAINT }}>Demo controls</span>
+            <span className="text-[14px] font-semibold" style={{ color: FAINT }}>Dev</span>
           </span>
           <span className="flex items-center gap-2">
             <Link to="/present" className="hidden px-3 text-[14px] font-semibold hover:opacity-70 sm:block">
@@ -139,11 +139,8 @@ export function DemoPage() {
       </div>
 
       <main className="mx-auto max-w-[1200px] px-6 pb-20 pt-[124px]">
-        <p className="flex items-center gap-2 text-[14px] font-semibold">
-          <span className="size-2 rounded-full" style={{ background: GOLD }} aria-hidden="true" />
-          Not part of the product
-        </p>
-        <h1 className="mt-4 font-display text-[56px] font-normal leading-[1.08] tracking-[-0.015em]">Demo controls.</h1>
+        <p className="text-[12.5px] font-semibold uppercase tracking-[0.14em]" style={{ color: FAINT }}>Not part of the product</p>
+        <h1 className="mt-4 font-display text-[56px] font-normal leading-[1.08] tracking-[-0.015em]">Dev.</h1>
         <p className="mt-4 max-w-[64ch] text-[17px] leading-[28px]" style={{ color: SOFT }}>
           Switches for showing the prototype: which device, which fictional patient, what the next test reports, and a check of the
           camera before presenting. There is no server and no real patient data. Nothing here is seen by a patient.

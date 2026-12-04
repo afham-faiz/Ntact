@@ -26,12 +26,6 @@ const RANGES: { value: Range; label: string }[] = [
   { value: '90', label: '3 months' },
 ];
 
-const MARK: Record<TriageLevel, string> = {
-  RED: 'bg-wine-600',
-  AMBER: 'bg-amber-500',
-  GREEN: 'border border-ink/45',
-};
-
 function Head({ title, note, action }: { title: string; note?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-6 pt-5">
@@ -180,7 +174,6 @@ export function PatientRecordPage() {
             <>
           {/* Why this record is flagged */}
           <Panel className={cx('overflow-hidden', level === 'RED' && 'border-wine-300')}>
-            <div className={cx('h-1', level === 'RED' ? 'bg-wine-600' : level === 'AMBER' ? 'bg-amber-500' : 'bg-rule')} />
             <Head
               title={LEVEL_LABEL[level]}
               note={
@@ -202,7 +195,6 @@ export function PatientRecordPage() {
                 {pending.map((flag) => (
                   <li key={flag.id} className="py-4 first:pt-1">
                     <p className="flex items-center gap-2.5 text-[15.5px] font-bold leading-6 text-ink">
-                      <span className={cx('size-2.5 shrink-0 rounded-[2px]', MARK[flag.level])} aria-hidden="true" />
                       {RULE_LABEL[flag.ruleId]}
                       <span className={cx('text-[13px] font-semibold', flag.level === 'RED' ? 'text-wine-600' : 'text-amber-700')}>{LEVEL_LABEL[flag.level]}</span>
                     </p>

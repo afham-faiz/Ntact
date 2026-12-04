@@ -379,7 +379,9 @@ describe('the walkthrough', () => {
 
     await user.keyboard('2');
     expect(screen.getByTitle('The patient app, as a fictional patient')).toHaveAttribute('src', '/patient');
-    expect(screen.getByText(/the wearable is simulated here/)).toBeInTheDocument();
+    // The wearable's note belongs to the sensation test; the app's front page says the patient is fictional.
+    expect(screen.getByText(/Shown as a fictional patient/)).toBeInTheDocument();
+    expect(screen.queryByText(/the wearable is simulated here/)).not.toBeInTheDocument();
 
     await user.keyboard('3');
     expect(screen.getByRole('heading', { name: 'The camera follows the fingers.' })).toBeInTheDocument();

@@ -1,5 +1,5 @@
 /**
- * /demo: the front door. What Ntact's software is, how each part works and why,
+ * /home. What Ntact's software is, how each part works and why,
  * with ways into the patient app, the clinician portal and the walkthrough.
  *
  * The look follows the 2026 redesign the user chose (after swordhealth.com): large
@@ -21,7 +21,6 @@ import type { TriageLevel } from '../../domain/types';
 const INK = '#14213D';
 const SOFT = '#5A6479';
 const FAINT = '#8A93A6';
-const GOLD = '#ECB424';
 const HAIR = 'rgba(20, 33, 61, 0.1)';
 /** The cool tint behind white things, so a white phone or card never sits on white. */
 const TINT = 'linear-gradient(180deg, #EEF2F8 0%, #E8EDF5 100%)';
@@ -87,7 +86,6 @@ function Chip({ children, className, reach, style }: { children: ReactNode; clas
       {children}
       {reach ? (
         <span aria-hidden="true" className={cx('absolute top-1/2 flex h-px w-16 items-center', reach === 'right' ? 'left-full' : 'right-full flex-row-reverse')} style={{ background: HAIR }}>
-          <span className={cx('size-1.5 rounded-full bg-[#14213D]/35', reach === 'right' ? 'ml-auto' : 'mr-auto')} />
         </span>
       ) : null}
     </div>
@@ -159,8 +157,7 @@ function Jump({ to, children, className }: { to: string; children: ReactNode; cl
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <p className="flex items-center gap-2 text-[14px] font-semibold text-[#14213D]">
-      <span className="size-2 rounded-full" style={{ background: GOLD }} aria-hidden="true" />
+    <p className="text-[12.5px] font-semibold uppercase tracking-[0.14em]" style={{ color: FAINT }}>
       {children}
     </p>
   );
@@ -327,9 +324,7 @@ function Hero() {
         </Chip>
         <Chip className="right-[9%] top-[250px] hidden w-[214px] lg:block" reach="left">
           <div className="flex items-center gap-3">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full" style={{ background: '#FCF1D2' }}>
-              <Check size={16} weight="bold" color="#14213D" />
-            </span>
+            <Check size={18} weight="bold" color="#14213D" className="shrink-0" aria-hidden="true" />
             <span>
               <ChipLabel>Check-in</ChipLabel>
               <span className="block text-[14px] font-semibold leading-5 text-[#14213D]">No new skin problems</span>
@@ -374,7 +369,7 @@ function AssistPicture() {
         <ChipLabel>Touch Assist</ChipLabel>
         <p className="mt-0.5 text-[15px] font-semibold leading-[21px] text-[#14213D]">Pressure at the index fingertip, felt at the wrist</p>
         <span className="mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold text-[#14213D]" style={{ background: '#FCF1D2' }}>
-          <span className="size-1.5 rounded-full" style={{ background: GOLD }} /> On
+On
         </span>
       </Chip>
     </div>
@@ -513,7 +508,6 @@ function Principles() {
           {notes.map(([title, text]) => (
             <div key={title} className="px-8 first:pl-0 last:pr-0 md:text-left" style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
               <p className="flex items-center gap-2 text-[16px] font-semibold text-white">
-                <span className="size-1.5 rounded-full" style={{ background: GOLD }} aria-hidden="true" />
                 {title}
               </p>
               <p className="mt-2 text-[15px] leading-[25px] text-[#B9C3DA]">{text}</p>
@@ -541,14 +535,13 @@ function WaysIn() {
         </div>
         <p className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[14px] font-semibold text-[#14213D]">
           <Link to="/present" className="underline decoration-[#ECB424] decoration-2 underline-offset-4">Five-minute walkthrough</Link>
-          <Link to="/demo/controls" className="underline decoration-[#ECB424] decoration-2 underline-offset-4">Demo controls</Link>
         </p>
       </Reveal>
     </section>
   );
 }
 
-export function FrontDoor() {
+export function HomePage() {
   useEffect(() => {
     document.title = 'Ntact';
   }, []);
@@ -606,10 +599,12 @@ export function FrontDoor() {
         <WaysIn />
       </main>
       <footer className="border-t px-6 py-8" style={{ borderColor: HAIR }}>
-        <div className="mx-auto flex max-w-[1200px] items-center text-[13px]">
+        <div className="mx-auto flex max-w-[1200px] items-center justify-between text-[13px]">
           <span className="flex items-center gap-2 font-semibold text-[#14213D]">
             <BridgeMark className="!h-4 !w-6" /> Ntact research prototype
           </span>
+          {/* For whoever is running the prototype; deliberately quiet. */}
+          <Link to="/dev" className="hover:underline" style={{ color: FAINT }}>Dev</Link>
         </div>
       </footer>
     </div>

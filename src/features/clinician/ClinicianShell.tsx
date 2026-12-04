@@ -48,10 +48,10 @@ export function ClinicianShell() {
                 >
                   {({ isActive }) => (
                     <>
-                      <ItemIcon size={20} weight={isActive ? 'fill' : 'regular'} className={isActive ? 'text-mint' : undefined} aria-hidden="true" />
+                      <ItemIcon size={20} weight={isActive ? 'fill' : 'regular'} className={isActive ? 'text-white' : undefined} aria-hidden="true" />
                       <span className="flex-1">{label}</span>
                       {count !== null && count > 0 ? (
-                        <span className="nums rounded-full bg-mint px-2 py-0.5 text-[12px] font-bold leading-4 text-ink">{count}</span>
+                        <span className="nums text-[13px] font-semibold leading-4 text-mist">{count}</span>
                       ) : null}
                     </>
                   )}
@@ -62,9 +62,8 @@ export function ClinicianShell() {
           <p className="mt-6 hidden px-3 text-[12.5px] leading-5 text-mist lg:block">Switch view</p>
           <ul className="mt-1 flex gap-1 lg:flex-col">
             {[
-              { to: '/demo', label: 'Front door' },
+              { to: '/home', label: 'Home' },
               { to: '/patient', label: 'Patient app' },
-              { to: '/demo/controls', label: 'Demo controls' },
             ].map((link) => (
               <li key={link.to}>
                 <Link

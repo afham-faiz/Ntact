@@ -77,7 +77,6 @@ export function TriageChip({ level, compact = false, className }: { level: Triag
     >
       {level === 'RED' ? <Flag className="size-3.5" strokeWidth={2.4} fill="currentColor" aria-hidden="true" /> : null}
       {level === 'AMBER' ? <Eye className="size-3.5" strokeWidth={2.4} aria-hidden="true" /> : null}
-      {level === 'GREEN' ? <span className="size-2 rounded-full border-2 border-current" aria-hidden="true" /> : null}
       {label}
     </span>
   );
@@ -104,7 +103,6 @@ export function RuleChip({ flag, long = false, className }: { flag: Pick<TriageF
         className,
       )}
     >
-      <span className={cx('size-1.5 shrink-0 rounded-full', LEVEL_STYLE[flag.level].bar)} aria-hidden="true" />
       {long ? RULE_LABEL[flag.ruleId] : RULE_SHORT[flag.ruleId]}
     </span>
   );

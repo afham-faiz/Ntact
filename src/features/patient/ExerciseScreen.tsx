@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { CaretRight, Check, CheckCircle, Fire, LockSimple, Ruler, X } from '@phosphor-icons/react';
+import { CaretRight, Check, X } from '@phosphor-icons/react';
 import { useActivePatient, useDemoState, useToday } from '../../app/hooks';
 import { Button, ButtonLink, Card, Explainer, Spinner, cx } from '../../components/ui';
 import { demoStore } from '../../demo/store';
@@ -30,6 +30,7 @@ import type { ExerciseId, ExerciseSession, Finger, TestSite } from '../../domain
 import { CameraError, CameraHandSource, cameraSupport, type CameraFailure } from '../../exercise/cameraHand';
 import { DemoHandSource } from '../../exercise/demoHand';
 import { drawHand } from '../../exercise/drawHand';
+import { physioScript, startPorcelainDemo, type PorcelainDemo } from '../../exercise/porcelainDemo';
 import { Screen, SectionHeading, TopBar } from './PatientShell';
 
 const FINGER_LABEL: Record<Finger, string> = {
@@ -80,30 +81,19 @@ const WEEKDAY_LETTER = new Intl.DateTimeFormat('en-GB', { weekday: 'narrow' });
  * and a missed day is never shown as a failure: the count simply starts again.
  */
 function StreakCard({ streak }: { streak: PhysioStreak }) {
-  const lit = streak.current > 0;
   return (
     <Card className="mt-4 px-5 py-4">
-      <div className="flex items-center gap-4">
-        <span
-          className={cx(
-            'grid size-14 shrink-0 place-items-center rounded-full',
-            lit ? 'bg-mint text-ink shadow-glow' : 'bg-navy-50 text-ink-faint',
-            streak.doneToday && 'pop-in',
-          )}
-        >
-          <Fire size={30} weight={lit ? 'fill' : 'regular'} aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="display nums text-[30px] leading-9 text-ink">
-            {streak.current}
-            <span className="ml-1.5 text-[16px] font-bold tracking-[-0.01em]">day streak</span>
+      <div className="flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="flex items-baseline gap-2 text-ink">
+            <span className="display nums text-[30px] leading-9">{streak.current}</span>
+            <span className="text-[15px] font-semibold leading-5 text-ink-soft">{streak.current === 1 ? 'day' : 'days'} in a row</span>
           </p>
           <p className="text-[14px] leading-5 text-ink-soft">{streakLine(streak)}</p>
         </div>
         {streak.longest > streak.current ? (
-          <p className="shrink-0 text-right text-[12.5px] leading-4 text-ink-soft">
-            Best
-            <span className="nums block text-[15px] font-bold leading-5 text-ink">{streak.longest}</span>
+          <p className="nums shrink-0 text-[13px] leading-5 text-ink-soft">
+            Best <span className="font-bold text-ink">{streak.longest}</span>
           </p>
         ) : null}
       </div>
@@ -111,13 +101,7 @@ function StreakCard({ streak }: { streak: PhysioStreak }) {
       <ol className="mt-4 grid grid-cols-7 gap-1.5" aria-label="The last seven days">
         {streak.week.map((entry) => (
           <li key={entry.date} className="flex flex-col items-center gap-1.5">
-            <span
-              className={cx(
-                'grid size-9 place-items-center rounded-full',
-                entry.done ? 'bg-ink text-mint' : entry.isToday ? 'border-2 border-dashed border-mint text-ink-faint' : 'bg-navy-50 text-ink-faint',
-              )}
-            >
-              {entry.done ? <Check size={17} weight="bold" aria-hidden="true" /> : null}
+            <span className={cx('h-1.5 w-full rounded-full', entry.done ? 'bg-ink' : entry.isToday ? 'bg-ink/25' : 'bg-ink/10')}>
               <span className="sr-only-live">{entry.done ? 'Done' : entry.isToday ? 'Not done yet' : 'Not done'}</span>
             </span>
             <span className={cx('text-[11.5px] leading-4', entry.isToday ? 'font-bold text-ink' : 'font-medium text-ink-soft')}>
@@ -153,68 +137,74 @@ export function ExerciseHome() {
 
       {unlocked.length > 0 ? <StreakCard streak={streak} /> : null}
 
-      <ul className="mt-4 space-y-3">
-        {EXERCISE_ORDER.map((id, index) => {
-          const exercise = EXERCISES[id];
-          const open = unlocked.includes(id);
-          const isDone = done.includes(id);
-          const next = open && !isDone && unlocked.find((item) => !done.includes(item)) === id;
-          const body = (
-            <>
-              <span
-                className={cx(
-                  'nums grid size-12 shrink-0 place-items-center rounded-full text-[17px] font-bold',
-                  isDone ? 'bg-green-50 text-green-700' : !open ? 'bg-navy-50 text-ink-faint' : next ? 'bg-mint text-ink' : 'bg-navy-50 text-ink',
-                )}
+      {(() => {
+        const nextId = unlocked.find((item) => !done.includes(item)) ?? null;
+        const nextExercise = nextId ? EXERCISES[nextId] : null;
+        return (
+          <>
+            {nextId && nextExercise ? (
+              <Link
+                to={`/patient/exercise/${nextId}`}
+                className="btn-primary mt-4 flex min-h-[96px] items-center gap-4 rounded-[24px] px-5 py-4 text-white shadow-button transition-transform duration-150 active:scale-[0.985]"
               >
-                {isDone ? <CheckCircle size={26} weight="fill" aria-hidden="true" /> : !open ? <LockSimple size={21} aria-hidden="true" /> : index + 1}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[17px] font-bold leading-6 tracking-[-0.015em]">{exercise.title}</span>
-                <span className={cx('block text-[14px] leading-5', next ? 'text-mist' : 'text-ink-soft')}>
-                  {!open ? 'Your therapist unlocks this at a later stage.' : isDone ? `Done today. ${exercise.targetReps} repetitions.` : exercise.summary}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12px] font-semibold uppercase leading-4 tracking-[0.12em] text-mist">Next</span>
+                  <span className="mt-1 block text-[18px] font-bold leading-6 tracking-[-0.015em]">{nextExercise.title}</span>
+                  <span className="block text-[14px] leading-5 text-mist">{nextExercise.summary}</span>
                 </span>
-              </span>
-            </>
-          );
-          return (
-            <li key={id}>
-              {open ? (
-                <Link
-                  to={`/patient/exercise/${id}`}
-                  className={cx(
-                    'flex min-h-[88px] items-center gap-4 rounded-[24px] px-4 py-3.5 transition-transform duration-150 active:scale-[0.985]',
-                    next ? 'btn-primary text-white shadow-button' : 'glass text-ink',
-                  )}
-                >
-                  {body}
-                  {next ? (
-                    <span className="shrink-0 rounded-full bg-mint px-4 py-2 text-[14.5px] font-bold leading-5 text-ink">Start</span>
-                  ) : (
-                    <CaretRight size={18} weight="bold" className="shrink-0 text-ink-soft" aria-hidden="true" />
-                  )}
-                </Link>
-              ) : (
-                <div className="flex min-h-[88px] items-center gap-4 rounded-[24px] border border-dashed border-ink/20 px-4 py-3.5 text-ink-soft">{body}</div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                <span className="shrink-0 rounded-full bg-white px-4 py-2 text-[14.5px] font-bold leading-5 text-ink">Start</span>
+              </Link>
+            ) : null}
 
-      <Link
-        to="/patient/movement"
-        className="glass mt-4 flex min-h-[76px] items-center gap-4 rounded-[24px] px-4 py-3.5 text-ink transition-transform duration-150 active:scale-[0.985]"
-      >
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-teal-50 text-teal-700">
-          <Ruler size={24} aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[17px] font-bold leading-6 tracking-[-0.015em]">Movement assessment</span>
-          <span className="block text-[14px] leading-5 text-ink-soft">Record how far each finger joint bends, with the camera.</span>
-        </span>
-        <CaretRight size={18} weight="bold" className="shrink-0 text-ink-soft" aria-hidden="true" />
-      </Link>
+            <ul className="glass mt-3 overflow-hidden rounded-[24px]">
+              {EXERCISE_ORDER.filter((id) => id !== nextId).map((id) => {
+                const exercise = EXERCISES[id];
+                const open = unlocked.includes(id);
+                const isDone = done.includes(id);
+                const words = (
+                  <span className="min-w-0 flex-1">
+                    <span className={cx('block text-[16.5px] font-bold leading-6 tracking-[-0.015em]', open ? 'text-ink' : 'text-ink-soft')}>{exercise.title}</span>
+                    <span className="block text-[14px] leading-5 text-ink-soft">
+                      {!open ? 'Your therapist unlocks this at a later stage.' : isDone ? `Done today. ${exercise.targetReps} repetitions.` : exercise.summary}
+                    </span>
+                  </span>
+                );
+                return (
+                  <li key={id} className="border-t border-line-soft first:border-t-0">
+                    {open ? (
+                      <Link to={`/patient/exercise/${id}`} className="flex min-h-[76px] items-center gap-4 px-5 py-3 transition-colors duration-150 hover:bg-white/60">
+                        {words}
+                        {isDone ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 text-[13.5px] font-semibold leading-5 text-ink-soft">
+                            <Check size={15} weight="bold" aria-hidden="true" />
+                            Done
+                          </span>
+                        ) : (
+                          <CaretRight size={16} weight="bold" className="shrink-0 text-ink-faint" aria-hidden="true" />
+                        )}
+                      </Link>
+                    ) : (
+                      <div className="flex min-h-[76px] items-center gap-4 px-5 py-3">
+                        {words}
+                        <span className="shrink-0 text-[13px] font-semibold leading-5 text-ink-faint">Later</span>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+              <li className="border-t border-line-soft">
+                <Link to="/patient/movement" className="flex min-h-[76px] items-center gap-4 px-5 py-3 transition-colors duration-150 hover:bg-white/60">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[16.5px] font-bold leading-6 tracking-[-0.015em] text-ink">Movement assessment</span>
+                    <span className="block text-[14px] leading-5 text-ink-soft">Record how far each finger joint bends, with the camera.</span>
+                  </span>
+                  <CaretRight size={16} weight="bold" className="shrink-0 text-ink-faint" aria-hidden="true" />
+                </Link>
+              </li>
+            </ul>
+          </>
+        );
+      })()}
 
       <section aria-labelledby="exercise-movement" className="mt-6">
         <SectionHeading>
@@ -355,28 +345,15 @@ function sameView(a: LiveView, b: LiveView): boolean {
 
 /** How far into the movement the hand is, as an arc. Fills on the way in, empties on the way out. */
 function AmountRing({ amount, reps, target }: { amount: number; reps: number; target: number }) {
-  const radius = 34;
-  const circumference = 2 * Math.PI * radius;
   return (
-    <div className="relative grid size-[88px] place-items-center">
-      <svg viewBox="0 0 80 80" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
-        <circle cx="40" cy="40" r={radius} fill="rgb(10 17 34 / 0.55)" stroke="rgb(255 255 255 / 0.16)" strokeWidth="5" />
-        <circle
-          cx="40"
-          cy="40"
-          r={radius}
-          fill="none"
-          stroke="#ECB424"
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - Math.min(1, Math.max(0, amount)))}
-        />
-      </svg>
-      <span className="relative text-center leading-none text-white">
-        <span className="display nums block text-[30px]">{reps}</span>
-        <span className="nums mt-0.5 block text-[12px] font-semibold text-mist">of {target}</span>
-      </span>
+    <div className="w-[104px] rounded-[14px] bg-navy-950/70 px-3 pb-2.5 pt-2 text-white backdrop-blur-md">
+      <p className="nums flex items-baseline gap-1.5 leading-none">
+        <span className="display text-[24px]">{reps}</span>
+        <span className="text-[12px] font-semibold text-mist">of {target}</span>
+      </p>
+      <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/15" aria-hidden="true">
+        <div className="h-full rounded-full bg-white transition-[width] duration-150" style={{ width: `${Math.min(1, Math.max(0, amount)) * 100}%` }} />
+      </div>
     </div>
   );
 }
@@ -388,13 +365,13 @@ function FingerBars({ fingers, injured }: { fingers: FingerValues; injured: Fing
         const mine = finger === injured;
         return (
           <div key={finger} className="flex flex-col items-center gap-1.5">
-            <div className={cx('relative h-12 w-full overflow-hidden rounded-[9px]', mine ? 'bg-mint/15 ring-1 ring-mint/50' : 'bg-white/[0.07]')}>
+            <div className={cx('relative h-12 w-full overflow-hidden rounded-[9px]', mine ? 'bg-white/[0.1] ring-1 ring-white/35' : 'bg-white/[0.06]')}>
               <div
-                className={cx('absolute inset-x-0 bottom-0 rounded-[9px]', mine ? 'bg-mint' : 'bg-white/45')}
+                className={cx('absolute inset-x-0 bottom-0 rounded-[9px]', mine ? 'bg-white' : 'bg-white/30')}
                 style={{ height: `${Math.round(Math.min(1, Math.max(0, fingers[finger])) * 100)}%` }}
               />
             </div>
-            <span className={cx('text-[11.5px] leading-4', mine ? 'font-bold text-mint' : 'font-medium text-mist')}>{FINGER_LABEL[finger]}</span>
+            <span className={cx('text-[11.5px] leading-4', mine ? 'font-bold text-white' : 'font-medium text-mist')}>{FINGER_LABEL[finger]}</span>
           </div>
         );
       })}
@@ -434,7 +411,7 @@ export function Summary({
       <p className="text-center text-[14px] font-medium leading-5 text-mist">{exercise.title}</p>
 
       <div className="mt-8 text-center">
-        <p className="display nums text-[68px] leading-none text-mint">
+        <p className="display nums text-[68px] leading-none text-white">
           {result.reps}
           <span className="text-[26px] text-mist"> of {result.targetReps}</span>
         </p>
@@ -460,13 +437,10 @@ export function Summary({
       ) : null}
 
       {counted && streak.current > 0 ? (
-        <div className="glass-dark mt-3 flex items-center gap-3.5 rounded-[18px] px-4 py-3" role="status">
-          <span className="pop-in grid size-11 shrink-0 place-items-center rounded-full bg-mint text-ink">
-            <Fire size={24} weight="fill" aria-hidden="true" />
-          </span>
+        <div className="glass-dark mt-3 rounded-[18px] px-4 py-3" role="status">
           <span className="min-w-0">
             <span className="nums block text-[16.5px] font-bold leading-6 text-white">
-              {streak.current}-day streak
+              {streak.current} {streak.current === 1 ? 'day' : 'days'} in a row
             </span>
             <span className="block text-[13.5px] leading-5 text-mist">{streakLine(streak)}</span>
           </span>
@@ -482,7 +456,7 @@ export function Summary({
       <div className="mt-auto space-y-2.5 pt-8">
         <Link
           to={nextId ? `/patient/exercise/${nextId}` : '/patient/exercise'}
-          className="flex min-h-14 items-center justify-center rounded-[18px] bg-mint px-5 text-[16.5px] font-bold text-ink active:opacity-90"
+          className="flex min-h-14 items-center justify-center rounded-[18px] bg-white px-5 text-[16.5px] font-bold text-ink active:opacity-90"
         >
           {nextId ? 'Next exercise' : 'Done'}
         </Link>
@@ -530,8 +504,13 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
     let doneAt: number | null = null;
     const tracker = new RepTracker(exercise, injured);
     const camera = demo ? null : new CameraHandSource();
-    // A squeeze round a ball is a smaller movement than a fist, so the drawn hand does less.
-    const drawn = demo ? new DemoHandSource(injured, exercise.metric, exercise.id === 'putty-squeeze' ? 0.62 : 1) : null;
+    // A squeeze round a ball is a smaller movement than a fist, so the demonstration hand does less.
+    const reach = exercise.id === 'putty-squeeze' ? 0.62 : 1;
+    // The demonstration is the porcelain hand where it can be drawn, else a drawn hand.
+    const drawn = demo ? new DemoHandSource(injured, exercise.metric, reach) : null;
+    let porcelain: PorcelainDemo | null = null;
+    /** The porcelain picture's width over its height, fixed when it starts. */
+    let porcelainAspect = 1;
 
     setStatus('starting');
     setFailure(null);
@@ -543,6 +522,7 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
       finished = true;
       cancelAnimationFrame(frameRequest);
       camera?.stop();
+      porcelain?.close();
       const result = tracker.result();
       const stateNow = demoStore.getState();
       const earlier = sessionsForPatient(stateNow.exerciseSessions ?? [], subject.current.patientId);
@@ -568,7 +548,7 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
       const canvas = canvasRef.current;
       const stage = stageRef.current;
       const video = videoRef.current;
-      const frame = camera ? camera.read(now) : (drawn as DemoHandSource).read(now);
+      const frame = camera ? camera.read(now) : porcelain ? porcelain.read(now) : (drawn as DemoHandSource).read(now);
       const state = tracker.update(frame, now);
 
       if (canvas && stage) {
@@ -585,17 +565,15 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
           drawHand(context, frame, {
             width,
             height,
-            // The demonstration hand is laid out for a square picture.
-            sourceWidth: camera && video?.videoWidth ? video.videoWidth : height,
+            // The porcelain picture is as tall as the stage and centred; the drawn hand is laid out for a square one.
+            sourceWidth: camera && video?.videoWidth ? video.videoWidth : porcelain ? height * porcelainAspect : height,
             sourceHeight: camera && video?.videoHeight ? video.videoHeight : height,
-            fit: camera ? 'cover' : 'contain',
+            fit: camera || porcelain ? 'cover' : 'contain',
             mirrored: camera !== null,
-            solid: camera === null,
+            solid: camera === null && porcelain === null,
             injured,
-            closure: state.amount,
             active: state.ready && state.framing === 'ok',
             sinceRep: state.lastRepAt === null ? null : now - state.lastRepAt,
-            now,
           });
         }
       }
@@ -642,7 +620,20 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
         setStatus('error');
       }
     } else {
-      begin();
+      const stage = stageRef.current;
+      if (stage && stage.clientHeight > 0) {
+        porcelainAspect = stage.clientWidth / stage.clientHeight;
+        void startPorcelainDemo(physioScript(injured, subject.current.site.hand, exercise.metric, reach), stage, porcelainAspect).then((started) => {
+          if (cancelled) {
+            started?.close();
+            return;
+          }
+          porcelain = started;
+          begin();
+        });
+      } else {
+        begin();
+      }
     }
 
     return () => {
@@ -650,6 +641,7 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
       cancelAnimationFrame(frameRequest);
       // Leaving the screen always turns the camera off.
       camera?.stop();
+      porcelain?.close();
     };
   }, [demo, injured, attempt, exercise]);
 
@@ -693,7 +685,7 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
           <X size={19} weight="bold" aria-hidden="true" />
         </button>
         <h1 className="min-w-0 flex-1 truncate text-[18px] font-bold leading-6 tracking-[-0.02em]">{exercise.title}</h1>
-        <span className={cx('rounded-full px-3 py-1 text-[12.5px] font-bold leading-5', demo ? 'border border-dashed border-mist/60 text-mist' : 'bg-mint text-ink')}>
+        <span className={cx('rounded-full px-3 py-1 text-[12.5px] font-bold leading-5', demo ? 'border border-dashed border-mist/60 text-mist' : 'bg-white text-ink')}>
           {demo ? 'Demonstration' : 'Camera'}
         </span>
       </header>
@@ -723,7 +715,7 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
                 key={view.cue}
                 className={cx(
                   'cue-in mx-auto w-fit max-w-full rounded-[18px] px-5 py-3 text-center text-[18px] font-bold leading-6 backdrop-blur-md',
-                  steady ? 'bg-navy-950/70 text-white' : 'bg-mint/95 text-ink',
+                  steady ? 'bg-navy-950/70 text-white' : 'bg-white/95 text-ink',
                 )}
                 role="status"
                 aria-live="polite"
@@ -762,7 +754,7 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
                   variant="ghost"
                   size="md"
                   block
-                  className="!text-mint hover:!bg-white/[0.06]"
+                  className="!text-white hover:!bg-white/[0.06]"
                 >
                   Watch a demonstration instead
                 </ButtonLink>
@@ -778,12 +770,12 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
 
       <div className="mt-3.5 flex items-center gap-1.5" aria-hidden="true">
         {Array.from({ length: exercise.targetReps }, (_, index) => (
-          <span key={index} className={cx('h-1.5 flex-1 rounded-full transition-colors duration-300', index < view.reps ? 'bg-mint' : 'bg-white/15')} />
+          <span key={index} className={cx('h-1.5 flex-1 rounded-full transition-colors duration-300', index < view.reps ? 'bg-white' : 'bg-white/15')} />
         ))}
       </div>
 
       <p className="mt-3 text-center text-[12.5px] leading-5 text-mist">
-        {demo ? 'A drawn hand, to show how it works. Not your movement.' : 'The video stays on this device. Nothing is recorded.'}
+        {demo ? 'A model hand, to show how it works. Not your movement.' : 'The video stays on this device. Nothing is recorded.'}
       </p>
 
       <Button variant="glass" size="md" block className="mt-3" onClick={() => finishRef.current()} disabled={status !== 'live'}>

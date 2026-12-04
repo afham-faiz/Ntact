@@ -4,8 +4,6 @@ import { Panel } from '../../components/ui';
 import { LEVEL_LABEL, ROUTE_LABEL, ROUTE_REASON } from '../../domain/triage';
 import type { CareRoute, TriageLevel } from '../../domain/types';
 
-const MARK_CLASS: Record<TriageLevel, string> = { RED: 'bg-wine-600', AMBER: 'bg-amber-400', GREEN: 'bg-green-500' };
-
 const PLACES: { to: string; title: string; line: string; icon: Icon }[] = [
   { to: '/clinician', title: 'Patients', line: 'Everyone on the list, most urgent first. Click a row to open the record.', icon: ListChecks },
   { to: '/clinician/reviews', title: 'Flags to review', line: 'Every open flag in one place. Record a review, or reopen one.', icon: Flag },
@@ -44,7 +42,7 @@ export function ClinicianHelpPage() {
             {PLACES.map((place) => (
               <li key={place.to}>
                 <Link to={place.to} className="flex min-h-[64px] items-center gap-3.5 py-2.5">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-navy-50 text-ink">
+                  <span className="shrink-0 text-ink-faint">
                     <place.icon size={20} aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -63,7 +61,6 @@ export function ClinicianHelpPage() {
           <ul className="mt-2 divide-y divide-rule/70">
             {LEVELS.map(({ level, meaning }) => (
               <li key={level} className="flex items-start gap-3 py-3">
-                <span className={`mt-1.5 size-2.5 shrink-0 rounded-[2px] ${MARK_CLASS[level]}`} aria-hidden="true" />
                 <span>
                   <span className="block text-[15px] font-bold leading-5 text-ink">{LEVEL_LABEL[level]}</span>
                   <span className="block text-[13.5px] leading-5 text-ink-soft">{meaning}</span>

@@ -23,6 +23,7 @@ import {
 } from '../src/domain/exercise';
 import type { ExerciseSession } from '../src/domain/types';
 import { DemoHandSource, demoClosure, syntheticHand } from '../src/exercise/demoHand';
+import { physioScript } from '../src/exercise/porcelainDemo';
 
 const all = (value: number): FingerValues => ({ thumb: value, index: value, middle: value, ring: value, little: value });
 
@@ -397,5 +398,32 @@ describe('the physio streak', () => {
     const many = streak([done(0), { ...done(0), id: 'b' }, { ...done(0), id: 'c' }, { ...done(0), id: 'd' }]);
     expect(many.current).toBe(once.current);
     expect(STREAK_MILESTONES.every((milestone) => Number.isInteger(milestone) && milestone >= 3)).toBe(true);
+  });
+});
+
+describe('the porcelain demonstration', () => {
+  it('repeats the same open, close, hold and open as the drawn hand, and loops', () => {
+    const script = physioScript('index', 'left', 'fist');
+    expect(script.loop).toBe(true);
+    expect(script.side).toBe('left');
+    expect(script.keys[0].at).toBe(0);
+    // Each repetition has four moments, spaced as in demoClosure, after a pause with the hand open.
+    const closedAt = script.keys.filter((key) => key.pose.fingers.middle.pip > 90).map((key) => key.at);
+    expect(closedAt.slice(0, 2)).toEqual([1.2 + 1.6, 1.2 + 2.2]);
+    for (let index = 1; index < script.keys.length; index += 1) expect(script.keys[index].at).toBeGreaterThan(script.keys[index - 1].at);
+  });
+
+  it('bends the patient’s finger less than the others, and follows the exercise’s shape', () => {
+    const fist = physioScript('index', 'right', 'fist');
+    const closed = fist.keys.find((key) => key.pose.fingers.middle.pip > 90)!.pose;
+    expect(closed.fingers.index.pip).toBeLessThan(closed.fingers.middle.pip * 0.8);
+    const hook = physioScript('ring', 'right', 'hook');
+    const hooked = hook.keys.find((key) => key.pose.fingers.middle.pip > 90)!.pose;
+    // In a hook the knuckles stay straight while the end joints fold.
+    expect(Math.abs(hooked.fingers.middle.mcp)).toBeLessThan(5);
+    expect(hooked.fingers.ring.pip).toBeLessThan(hooked.fingers.middle.pip);
+    // A squeeze is a smaller movement.
+    const squeeze = physioScript('index', 'right', 'fist', 0.62);
+    expect(Math.max(...squeeze.keys.map((key) => key.pose.fingers.middle.pip))).toBeLessThan(70);
   });
 });

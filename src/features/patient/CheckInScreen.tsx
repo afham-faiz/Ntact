@@ -53,12 +53,12 @@ function ScaleInput({
         </button>
         <div
           className={cx(
-            'grid size-[104px] place-items-center rounded-full transition-colors duration-150',
-            unset ? 'border-2 border-dashed border-ink-faint text-ink-faint' : 'bg-ink text-white',
+            'grid h-[104px] min-w-[104px] place-items-center transition-colors duration-150',
+            unset ? 'text-ink-faint' : 'text-ink',
           )}
           aria-hidden="true"
         >
-          <span className="display nums text-[48px] leading-none">{unset ? '–' : value}</span>
+          <span className="display nums text-[64px] leading-none">{unset ? '–' : value}</span>
         </div>
         <button
           type="button"

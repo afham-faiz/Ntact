@@ -5,7 +5,7 @@ import { useDevice } from '../../app/DeviceContext';
 import { useTestSession } from '../../app/TestSessionContext';
 import { useActivePatient, useDemoState, useToday } from '../../app/hooks';
 import { StepDial } from '../../components/charts/StepDial';
-import { HandIllustration } from '../../components/HandIllustration';
+import { HandPicture, RESTING } from '../../components/hand3d/HandPicture';
 import { Button, ButtonLink, Card, Explainer, IconChip, Pill, Spinner } from '../../components/ui';
 import { dateKeyOf, relativeDay } from '../../domain/dates';
 import { primaryTestOfDay, testsForPatient, testsOnDay } from '../../domain/selectors';
@@ -63,16 +63,13 @@ function PreTest({ arming }: { arming: boolean }) {
     >
       <p className="-mt-1 text-[15.5px] leading-6 text-ink-soft">A 30-second check of what your fingertip can feel.</p>
 
-      <figure className="glass mt-4 overflow-hidden rounded-[22px]">
-        <HandIllustration
-          hand={patient.hand}
-          finger={patient.finger}
-          mode="test"
-          active={false}
-          className="mx-auto block h-[236px] w-auto pt-1"
-          title={`A ${patient.hand} hand seen from above. The wristband is off the wrist and lying flat, and the tip of the ${fingerName} rests on the round disc on the band.`}
-        />
-      </figure>
+      <HandPicture
+        hand={patient.hand}
+        finger={patient.finger}
+        pose={RESTING}
+        className="mt-4 h-[236px] rounded-[22px]"
+        label={`A ${patient.hand} hand at rest, the ${fingerName} in gold. Rest that fingertip on the round disc of the band, lying flat`}
+      />
 
 
       {!connected ? (
@@ -141,15 +138,13 @@ function RunningTest({ phase }: { phase: TestPhase }) {
 
       {/* A fixed picture of the position to hold. It does not move with the device, so it gives nothing away. */}
       <figure className="glass-dark mx-auto mt-4 flex w-full max-w-[330px] items-center gap-3 rounded-[22px] py-2 pl-2 pr-4">
-        <HandIllustration
+        <HandPicture
           hand={patient.hand}
           finger={patient.finger}
-          mode="test"
+          pose={RESTING}
           tone="dark"
-          crop
-          active={false}
-          className="h-[104px] w-auto shrink-0"
-          title={`A ${patient.hand} hand with the tip of the ${fingerName} resting on the round disc of a wristband lying flat.`}
+          className="size-[96px] shrink-0 rounded-[16px]"
+          label={`A ${patient.hand} hand at rest, the ${fingerName} in gold`}
         />
         <figcaption className="text-[14px] leading-5 text-mist">
           Keep your <span className="font-bold text-white">{fingerName}</span> resting on the disc.
@@ -161,15 +156,12 @@ function RunningTest({ phase }: { phase: TestPhase }) {
       </h1>
 
       <div className="relative mt-auto grid place-items-center py-6">
-        <span className="breathe absolute size-[236px] rounded-full border border-mint/30" aria-hidden="true" />
-        <span className="breathe-late absolute size-[278px] rounded-full border border-mint/20" aria-hidden="true" />
-        <span className="breathe-later absolute size-[320px] rounded-full border border-mint/10" aria-hidden="true" />
         <button
           type="button"
           onClick={session.tapFelt}
           disabled={!view.canRespond && !view.acknowledged}
           aria-disabled={view.acknowledged || undefined}
-          className="relative grid size-[196px] select-none place-items-center rounded-full bg-mint text-ink shadow-[0_0_0_10px_rgb(236_180_36_/_0.16),0_24px_50px_-18px_rgb(236_180_36_/_0.6)] transition-transform duration-100 active:scale-[0.965] disabled:opacity-60"
+          className="relative grid size-[196px] select-none place-items-center rounded-full bg-white text-ink shadow-[0_24px_50px_-20px_rgb(0_0_0_/_0.55)] transition-transform duration-100 active:scale-[0.965] disabled:opacity-60"
         >
           <span className="display text-[31px] leading-none">
             {view.acknowledged ? (
@@ -437,7 +429,7 @@ function DeviceError({ code }: { code: string }) {
       </h2>
       <p className="mt-2.5 text-[16px] leading-6 text-ink">{copy.body}</p>
       <p className="mt-3 text-[13.5px] leading-5 text-ink-soft">
-        The exact device message is in the developer panel, under Demo controls.
+        The exact device message is kept in the developer log.
       </p>
     </ResultShell>
   );

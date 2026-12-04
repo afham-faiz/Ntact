@@ -424,11 +424,9 @@
 /* ---------- Guided exercise ---------- */
 
 /* The demonstration has no camera picture, so the stage is lit from the middle instead. */
+/* The porcelain hand's dark stage (STAGE_BACKGROUND.dark). */
 .stage-demo {
-  background:
-    radial-gradient(70% 55% at 50% 58%, rgb(52 70 107 / 0.9) 0%, rgb(20 33 61 / 0) 70%),
-    radial-gradient(120% 80% at 50% 110%, rgb(236 180 36 / 0.18) 0%, rgb(236 180 36 / 0) 60%),
-    #0a1122;
+  background: linear-gradient(180deg, #1c2c52 0%, #0e1a33 100%);
 }
 
 /* Over the camera picture: darker at the edges and at the bottom, where the words sit. */

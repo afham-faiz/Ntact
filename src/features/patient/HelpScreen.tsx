@@ -11,7 +11,7 @@ import {
   type Icon,
 } from '@phosphor-icons/react';
 import { useActivePatient } from '../../app/hooks';
-import { HandIllustration } from '../../components/HandIllustration';
+import { HandPicture, RESTING } from '../../components/hand3d/HandPicture';
 import { Card, Explainer } from '../../components/ui';
 import { Screen, SectionHeading, TopBar } from './PatientShell';
 
@@ -43,9 +43,7 @@ export function HelpScreen() {
         <Card className="mt-2.5 divide-y divide-line-soft px-4">
           {PLACES.map((place) => (
             <Link key={place.to} to={place.to} className="flex min-h-[64px] items-center gap-3.5 py-2.5">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-navy-50 text-ink">
-                <place.icon size={20} aria-hidden="true" />
-              </span>
+              <place.icon size={20} className="shrink-0 text-ink-soft" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[15.5px] font-bold leading-5 text-ink">{place.title}</span>
                 <span className="block text-[13.5px] leading-5 text-ink-soft">{place.line}</span>
@@ -61,29 +59,28 @@ export function HelpScreen() {
           <span id="help-test">Doing the sensation test</span>
         </SectionHeading>
         <Card className="mt-2.5 overflow-hidden">
-          <HandIllustration
+          <HandPicture
             hand={patient.hand}
             finger={patient.finger}
-            mode="test"
-            active={false}
-            className="mx-auto block h-[210px] w-auto pt-1"
-            title={`A ${patient.hand} hand seen from above. The wristband is off the wrist and lying flat, and the tip of the ${fingerName} rests on the round disc on the band.`}
+            pose={RESTING}
+            className="h-[220px]"
+            label={`A ${patient.hand} hand at rest, the ${fingerName} in gold`}
           />
           <ol className="space-y-2.5 border-t border-line-soft px-5 py-4 text-[15px] leading-[22px] text-ink">
             <li className="flex gap-3">
-              <span className="nums w-4 shrink-0 font-bold text-teal-600">1</span>
+              <span className="nums w-4 shrink-0 font-bold text-ink-faint">1</span>
               <span>Take the band off your wrist and lay it flat.</span>
             </li>
             <li className="flex gap-3">
-              <span className="nums w-4 shrink-0 font-bold text-teal-600">2</span>
+              <span className="nums w-4 shrink-0 font-bold text-ink-faint">2</span>
               <span>Rest the tip of your {fingerName} on the round disc.</span>
             </li>
             <li className="flex gap-3">
-              <span className="nums w-4 shrink-0 font-bold text-teal-600">3</span>
+              <span className="nums w-4 shrink-0 font-bold text-ink-faint">3</span>
               <span>Press Start, then tap “I Feel It” the moment you feel a buzz.</span>
             </li>
             <li className="flex gap-3">
-              <span className="nums w-4 shrink-0 font-bold text-teal-600">4</span>
+              <span className="nums w-4 shrink-0 font-bold text-ink-faint">4</span>
               <span>Put the band back on your wrist afterwards.</span>
             </li>
           </ol>
@@ -139,7 +136,6 @@ export function HelpScreen() {
           {[
             { to: '/onboarding', label: 'Replay the introduction' },
             { to: '/clinician', label: 'Open the clinician dashboard' },
-            { to: '/demo/controls', label: 'Demo controls' },
           ].map((link) => (
             <Link key={link.to} to={link.to} className="flex min-h-12 items-center justify-between gap-3 py-2 text-[14.5px] font-semibold text-ink">
               {link.label}

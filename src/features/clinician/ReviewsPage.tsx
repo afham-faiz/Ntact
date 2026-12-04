@@ -80,7 +80,6 @@ export function ReviewsPage() {
                 <li key={flag.id} className="grid gap-x-8 gap-y-2 px-6 py-5 lg:grid-cols-[230px_minmax(0,1fr)_auto]">
                   <div>
                     <p className={cx('flex items-center gap-2.5 text-[14px] font-bold leading-5', flag.level === 'RED' ? 'text-wine-600' : 'text-amber-700')}>
-                      <span className={cx('size-2.5 shrink-0 rounded-[2px]', flag.level === 'RED' ? 'bg-wine-600' : 'bg-amber-500')} aria-hidden="true" />
                       {LEVEL_LABEL[flag.level]}
                     </p>
                     <Link to={`/clinician/patients/${patient.id}`} className="mt-1 block text-[16px] font-bold leading-6 text-ink underline-offset-4 hover:underline">

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CaretRight, CheckCircle, ClipboardText, Fingerprint, Fire, HandPalm, HandTap, type Icon } from '@phosphor-icons/react';
+import { CaretRight, Check } from '@phosphor-icons/react';
 import { assistStateOf, useDevice, type AssistState } from '../../app/DeviceContext';
 import { useActivePatient, useDemoState, useNow } from '../../app/hooks';
 import { cx } from '../../components/ui';
@@ -28,7 +28,6 @@ interface Task {
   /** One short line: what it is, or what happened. */
   line: string;
   to: string;
-  icon: Icon;
   done: boolean;
 }
 
@@ -70,7 +69,6 @@ export function TodayScreen() {
           : 'Done. Not felt this time.'
         : 'About 30 seconds, with your wristband.',
       to: '/patient/test',
-      icon: Fingerprint,
       done: tested,
     },
     {
@@ -85,7 +83,6 @@ export function TodayScreen() {
               ? `${physio.done.length} of ${physio.unlocked.length} exercises done.`
               : `${physio.unlocked.length} exercises, guided by your camera.`,
       to: '/patient/exercise',
-      icon: HandPalm,
       done: exercised,
     },
     {
@@ -93,7 +90,6 @@ export function TodayScreen() {
       title: 'Check-in',
       line: checkIn ? `Done. Pain ${painOf(checkIn) ?? '–'} of 10.` : 'Three quick questions.',
       to: '/patient/check-in',
-      icon: ClipboardText,
       done: checkIn !== null,
     },
   ];
@@ -102,7 +98,7 @@ export function TodayScreen() {
 
   return (
     <main className="screen-in no-scrollbar flex-1 frame:min-h-0 frame:overflow-y-auto">
-      {/* Masthead: navy, with the day's progress in gold */}
+      {/* Masthead: navy, with the day's progress as a quiet line */}
       <div className="on-dark relative rounded-b-[32px] bg-ink px-6 pb-7 pt-[max(18px,env(safe-area-inset-top))] text-white shadow-[0_-600px_0_600px_#14213D] frame:pt-2 frame:shadow-none">
         <div className="flex items-center justify-between">
           <span className="text-[18px] font-bold leading-6 tracking-[-0.02em]">Ntact</span>
@@ -119,7 +115,7 @@ export function TodayScreen() {
         <div className="mt-5 flex items-center gap-3" aria-label={`${doneCount} of ${tasks.length} done today`}>
           <div className="flex flex-1 gap-1.5" aria-hidden="true">
             {tasks.map((task) => (
-              <span key={task.key} className={cx('h-1.5 flex-1 rounded-full transition-colors duration-300', task.done ? 'bg-mint' : 'bg-white/20')} />
+              <span key={task.key} className={cx('h-1.5 flex-1 rounded-full transition-colors duration-300', task.done ? 'bg-white' : 'bg-white/20')} />
             ))}
           </div>
           <span className="nums text-[13.5px] font-semibold leading-5 text-mist">
@@ -129,51 +125,44 @@ export function TodayScreen() {
       </div>
 
       <div className="px-5 pb-6 pt-5">
-        <ul className="space-y-3">
-          {tasks.map((task) => {
-            const isNext = next?.key === task.key;
-            return (
-              <li key={task.key}>
-                <Link
-                  to={task.to}
-                  className={cx(
-                    'flex min-h-[84px] items-center gap-4 rounded-[24px] px-4 py-3.5 transition-transform duration-150 active:scale-[0.985]',
-                    isNext ? 'btn-primary text-white shadow-button' : 'glass text-ink',
-                  )}
-                >
-                  <span
-                    className={cx(
-                      'grid size-12 shrink-0 place-items-center rounded-full',
-                      task.done ? 'bg-green-50 text-green-700' : isNext ? 'bg-mint text-ink' : 'bg-navy-50 text-ink',
-                    )}
-                  >
-                    {task.done ? <CheckCircle size={26} weight="fill" aria-hidden="true" /> : <task.icon size={24} weight="regular" aria-hidden="true" />}
-                  </span>
+        {next ? (
+          <Link
+            to={next.to}
+            className="btn-primary flex min-h-[96px] items-center gap-4 rounded-[24px] px-5 py-4 text-white shadow-button transition-transform duration-150 active:scale-[0.985]"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12px] font-semibold uppercase leading-4 tracking-[0.12em] text-mist">Next</span>
+              <span className="mt-1 block text-[19px] font-bold leading-6 tracking-[-0.015em]">{next.title}</span>
+              <span className="block text-[14.5px] leading-5 text-mist">{next.line}</span>
+            </span>
+            <span className="shrink-0 rounded-full bg-white px-4 py-2 text-[14.5px] font-bold leading-5 text-ink">Start</span>
+          </Link>
+        ) : null}
+
+        <ul className={cx('glass overflow-hidden rounded-[24px]', next && 'mt-3')}>
+          {tasks
+            .filter((task) => task.key !== next?.key)
+            .map((task) => (
+              <li key={task.key} className="border-t border-line-soft first:border-t-0">
+                <Link to={task.to} className="flex min-h-[72px] items-center gap-4 px-5 py-3 transition-colors duration-150 hover:bg-white/60">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[17.5px] font-bold leading-6 tracking-[-0.015em]">{task.title}</span>
-                    <span className={cx('block text-[14.5px] leading-5', isNext ? 'text-mist' : 'text-ink-soft')}>{task.line}</span>
-                  </span>
-                  {task.key === 'exercise' && streak.current > 0 ? (
-                    <span
-                      className={cx(
-                        'nums inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[13.5px] font-bold leading-4',
-                        isNext ? 'bg-white/10 text-white' : 'bg-mint-soft text-ink',
-                      )}
-                      aria-label={`${streak.current}-day physio streak`}
-                    >
-                      <Fire size={16} weight="fill" className={isNext ? 'text-mint' : 'text-amber-500'} aria-hidden="true" />
-                      {streak.current}
+                    <span className="block text-[16.5px] font-bold leading-6 tracking-[-0.015em] text-ink">{task.title}</span>
+                    <span className="block text-[14px] leading-5 text-ink-soft">
+                      {task.line}
+                      {task.key === 'exercise' && streak.current > 1 ? ` ${streak.current} days in a row.` : ''}
                     </span>
-                  ) : null}
-                  {isNext ? (
-                    <span className="shrink-0 rounded-full bg-mint px-4 py-2 text-[14.5px] font-bold leading-5 text-ink">Start</span>
+                  </span>
+                  {task.done ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[13.5px] font-semibold leading-5 text-ink-soft">
+                      <Check size={15} weight="bold" aria-hidden="true" />
+                      Done
+                    </span>
                   ) : (
-                    <CaretRight size={18} weight="bold" className={task.done ? 'text-ink-faint' : 'text-ink-soft'} aria-hidden="true" />
+                    <CaretRight size={16} weight="bold" className="shrink-0 text-ink-faint" aria-hidden="true" />
                   )}
                 </Link>
               </li>
-            );
-          })}
+            ))}
         </ul>
 
         {weeklyIsDue ? (
@@ -187,20 +176,12 @@ export function TodayScreen() {
         ) : null}
 
         {/* Touch Assist is not a task. It is the thing the wearable does all day. */}
-        <Link to="/patient/assist" className="glass mt-5 flex min-h-[68px] items-center gap-4 rounded-[22px] px-4 py-3">
-          <span className={cx('grid size-11 shrink-0 place-items-center rounded-full', assist === 'on' ? 'bg-mint-soft text-ink' : 'bg-navy-50 text-ink-soft')}>
-            <HandTap size={22} weight={assist === 'on' ? 'fill' : 'regular'} aria-hidden="true" />
-          </span>
+        <Link to="/patient/assist" className="glass mt-5 flex min-h-[68px] items-center gap-4 rounded-[22px] px-5 py-3">
           <span className="min-w-0 flex-1">
             <span className="block text-[16px] font-bold leading-5 text-ink">Touch Assist</span>
             <span className="block text-[13.5px] leading-5 text-ink-soft">Taps at your wrist when your fingertip touches something.</span>
           </span>
-          <span
-            className={cx(
-              'shrink-0 rounded-full px-3 py-1.5 text-[13px] font-bold leading-4',
-              assist === 'on' ? 'bg-ink text-mint' : assist === 'offline' ? 'bg-amber-50 text-amber-700' : 'bg-navy-50 text-ink-soft',
-            )}
-          >
+          <span className={cx('shrink-0 text-[13.5px] font-semibold leading-5', assist === 'on' ? 'text-ink' : assist === 'offline' ? 'text-amber-700' : 'text-ink-soft')}>
             {ASSIST_WORD[assist]}
           </span>
         </Link>

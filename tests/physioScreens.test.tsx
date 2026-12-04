@@ -21,6 +21,10 @@ beforeEach(() => {
   demoStore.reset('default');
 });
 
+
+/** The streak's number and its words, which sit side by side in one line. */
+const streakShown = () => screen.getByText(/^days? in a row$/).parentElement;
+
 describe('Physio list', () => {
   it('shows the streak, the week and the three exercises with the third locked', () => {
     const patientId = demoStore.getState().activePatientId;
@@ -34,8 +38,7 @@ describe('Physio list', () => {
 
     // The seeded history always includes the last two days, so there is a streak to show.
     expect(streak.current).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('day streak')).toBeInTheDocument();
-    expect(screen.getByText(String(streak.current), { selector: 'p' })).toBeInTheDocument();
+    expect(streakShown()).toHaveTextContent(new RegExp(`^${streak.current}\s*days in a row$`));
     expect(screen.getByText('Do today’s physio to keep it going.')).toBeInTheDocument();
     expect(screen.getByLabelText('The last seven days').querySelectorAll('li')).toHaveLength(7);
     expect(screen.getByText('Today')).toBeInTheDocument();
@@ -59,7 +62,7 @@ describe('Physio list', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(String(before + 1), { selector: 'p' })).toBeInTheDocument();
+    expect(streakShown()).toHaveTextContent(new RegExp(`^${before + 1}\s*days? in a row$`));
     expect(screen.queryByText('Do today’s physio to keep it going.')).toBeNull();
     expect(screen.getByText(/1 of 2 done today/)).toBeInTheDocument();
   });
@@ -99,7 +102,7 @@ describe('end-of-session summary', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(`${streak.current}-day streak`)).toBeInTheDocument();
+    expect(screen.getByText(`${streak.current} ${streak.current === 1 ? 'day' : 'days'} in a row`)).toBeInTheDocument();
     expect(screen.getByText('Done. Well done.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Next exercise' })).toHaveAttribute('href', '/patient/exercise/open-close');
   });
@@ -123,7 +126,7 @@ describe('end-of-session summary', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.queryByText(/-day streak/)).toBeNull();
+    expect(screen.queryByText(/days? in a row/)).toBeNull();
     expect(screen.getByText('Nothing was counted this time.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Done' })).toHaveAttribute('href', '/patient/exercise');
   });

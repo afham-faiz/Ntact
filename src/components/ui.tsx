@@ -115,10 +115,9 @@ export function IconChip({
   return null;
 }
 
-/** Small status label. Always carries words; the dot is extra. */
+/** Small status label: words only. `dot` is accepted for older callers and draws nothing. */
 export function Pill({
   tone = 'neutral',
-  dot = false,
   children,
   className,
 }: {
@@ -135,7 +134,6 @@ export function Pill({
         className,
       )}
     >
-      {dot ? <span className="size-1.5 rounded-full bg-current" aria-hidden="true" /> : null}
       {children}
     </span>
   );

@@ -380,7 +380,7 @@ export class DemoStore {
     return test;
   }
 
-  /** Demo controls only: add a result for today without running the test. */
+  /** The dev page only: add a result for today without running the test. */
   logScriptedResult(patientId: string, result: ScriptedResult, at: Date = new Date()): SensationTest {
     if (result.kind === 'FELT') {
       return this.recordTrial(
@@ -489,7 +489,7 @@ export class DemoStore {
     });
   }
 
-  /** Demo controls: remove this person's exercise sessions for the last `days` full days and today. */
+  /** The dev page: remove this person's exercise sessions for the last `days` full days and today. */
   simulateMissedExercises(patientId: string, days: number, now: Date = new Date()): void {
     const from = addDays(toDateKey(now), -days);
     this.update((state) => ({
@@ -500,7 +500,7 @@ export class DemoStore {
     }));
   }
 
-  /** Demo controls: rewrite the last six days so the camera-estimated range falls. */
+  /** The dev page: rewrite the last six days so the camera-estimated range falls. */
   simulateMovementDecline(patientId: string, now: Date = new Date()): void {
     const today = toDateKey(now);
     const patient = this.state.patients.find((item) => item.id === patientId);

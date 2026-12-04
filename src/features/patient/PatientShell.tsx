@@ -121,19 +121,10 @@ export function PatientFrame() {
           </p>
           <div className="mt-6 flex flex-col gap-2">
             <Link
-              to="/demo"
+              to="/home"
               className="glass inline-flex min-h-11 items-center justify-between rounded-[14px] px-4 text-[14px] font-semibold text-ink hover:bg-white"
             >
-              Front door
-              <span aria-hidden="true" className="text-ink-faint">
-                ›
-              </span>
-            </Link>
-            <Link
-              to="/demo/controls"
-              className="glass inline-flex min-h-11 items-center justify-between rounded-[14px] px-4 text-[14px] font-semibold text-ink hover:bg-white"
-            >
-              Demo controls
+              Home
               <span aria-hidden="true" className="text-ink-faint">
                 ›
               </span>
@@ -196,8 +187,8 @@ function BottomNav() {
                 <>
                   <span
                     className={cx(
-                      'grid h-8 w-[50px] place-items-center rounded-full transition-colors duration-200',
-                      isActive ? 'bg-ink text-mint shadow-button' : 'text-ink-soft',
+                      'grid h-8 w-[50px] place-items-center transition-colors duration-200',
+                      isActive ? 'text-ink' : 'text-ink-faint',
                     )}
                   >
                     <Icon size={21} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
@@ -309,11 +300,11 @@ export function PatientTabs() {
 const SWITCH_LINKS = [
   { to: '/clinician', title: 'Clinician portal', note: 'The therapist’s view: worklist and records' },
   { to: '/patient', title: 'Patient app', note: 'Back to the home screen' },
-  { to: '/demo/controls', title: 'Demo controls', note: 'Scenarios, reset and the guided demo' },
+  { to: '/home', title: 'Home', note: 'What Ntact is, and the ways in' },
   { to: '/onboarding', title: 'Introduction', note: 'Replay the three-step welcome' },
 ];
 
-/** One place to jump between the patient app, the clinician portal and the demo controls. */
+/** One place to jump between the patient app, the clinician portal and home. */
 export function PrototypeTag({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
   const [open, setOpen] = useState(false);
   return (
@@ -430,10 +421,7 @@ export function DevicePill({ className }: { className?: string }) {
       {connecting ? (
         <Spinner className="size-3.5" />
       ) : connected ? (
-        <span className="relative grid size-2.5 place-items-center" aria-hidden="true">
-          <span className="absolute size-2.5 rounded-full bg-teal-400/40" />
-          <span className="size-1.5 rounded-full bg-teal-600" />
-        </span>
+null
       ) : (
         <Unplug className="size-4" strokeWidth={2} aria-hidden="true" />
       )}

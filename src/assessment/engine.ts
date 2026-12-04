@@ -17,6 +17,15 @@
  * tracking throughout. Reaching the target and then failing a requirement leaves a
  * REJECTED repetition, counted separately and never mixed into the results.
  *
+ * Coaching, the way a hand therapist would: when a movement stops short of the
+ * target and stays there, the person is asked once to go a little further, only if
+ * it is comfortable. If it stops again, that is taken as their own end range today:
+ * they are asked to hold it there, and the repetition is recorded as held at their
+ * own limit. It is never pushed further. Encouragement is skipped when the person
+ * is already as far as their usual (`Coaching.reference`), and once it has twice
+ * brought no further movement. When the movements keep getting smaller, the state
+ * advises a rest (`advice`); the person decides.
+ *
  * Deterministic: it is given frames and their timestamps and nothing else. The
  * same frames always produce the same repetitions, which is what makes it testable
  * with replayed sequences. No model decides whether a movement was done; every
@@ -51,6 +60,32 @@ export interface EngineTiming {
 
 export const DEFAULT_TIMING: EngineTiming = { settleMs: 600, returnMs: 250, graceMs: 500, minAttemptMs: 300 };
 
+/** What the engine knows about the person, to coach them. */
+export interface Coaching {
+  /**
+   * The primary quantity this person usually holds in this assessment (from their
+   * own earlier camera sessions), or null. Only used to decide whether to encourage.
+   */
+  reference?: number | null;
+}
+
+/** A movement has stalled when it has stayed within this share of the way to the target... */
+const STILL_BAND = 0.12;
+/** ...for this long. */
+const STALL_MS = 1000;
+/** Once asked for a little more, the person is given this long to respond before where they are is taken as their range. */
+const AFTER_ASKING_MS = 2200;
+/** Asking for more helped when it brought at least this much further movement. */
+const GAIN = 0.05;
+/** And is resting within this share of the furthest it got. */
+const NEAR_BEST = 0.15;
+/** How long the request to go a little further stays on screen. */
+const ENCOURAGE_SHOWN_MS = 3000;
+/** After this many requests that brought no further movement, it stops asking for the session. */
+const MAX_FRUITLESS = 2;
+/** A rest is advised when the last two movements went less than this share of the session's furthest. */
+const TIRING = 0.8;
+
 /** How far past a threshold a position must fall back before it is treated as left. Stops flicker at the boundary. */
 const HYSTERESIS: Record<'deg' | 'palm', number> = { deg: 10, palm: 0.06 };
 
@@ -62,6 +97,10 @@ export type EngineEventType =
   | 'hold-complete'
   | 'rep-recorded'
   | 'attempt-rejected'
+  /** The movement stalled short of the target: asked to go a little further, if comfortable. */
+  | 'encouraged'
+  /** Stalled again: taken as the person's own end range today, to be held there. */
+  | 'own-range'
   | 'complete';
 
 export interface EngineEvent {
@@ -105,6 +144,10 @@ export interface EngineState {
   /** The most recent event, kept so the screen can acknowledge it for a moment. */
   lastEvent: EngineEvent | null;
   elapsedMs: number;
+  /** True while the hold is at the person's own end range rather than at the target. */
+  ownRange: boolean;
+  /** 'rest' when the movements have been getting smaller: finishing is suggested, never forced. */
+  advice: 'rest' | null;
 }
 
 // ---------- Evaluating a quantity ----------
@@ -210,6 +253,18 @@ interface Attempt {
   best: Sample | null;
   /** True when this movement has already been recorded (as a hold that was let go), so coming back is not recorded again. */
   counted: boolean;
+  /** Since when the movement has stayed within `STILL_BAND`, and the lowest and highest it has been since. */
+  stillSince: number | null;
+  stillLow: number;
+  stillHigh: number;
+  /** When the person was asked to go a little further, and how far they had got by then. */
+  encouragedAt: number | null;
+  encouragedLevel: number;
+  /** Set once their own end range is accepted: the progress level to hold, and why it was accepted. */
+  ownLevel: number | null;
+  ownReason: 'stalled' | 'usual' | null;
+  /** The target itself was met at some point of the hold. */
+  metTarget: boolean;
 }
 
 /** A movement counts as an attempt that fell short once it has gone at least this far towards the target... */
@@ -256,14 +311,20 @@ export class AssessmentEngine {
   private pausedSince: number | null = null;
   private pausedMs = 0;
   private readonly reps: RepRecord[] = [];
+  private readonly reference: number | null;
+  /** Requests to go further that brought no further movement. */
+  private fruitless = 0;
+  /** How far each movement went, as a share of the way to the target (1 when it got there). */
+  private readonly reaches: number[] = [];
   private readonly counts = { frames: 0, tracked: 0, usable: 0, jumps: 0 };
   private readonly reasonCounts: Partial<Record<QualityReason | 'view' | 'hidden', number>> = {};
   private readonly views: Partial<Record<HandView, number>> = {};
 
-  constructor(setup: ResolvedAssessment, timing: Partial<EngineTiming> = {}) {
+  constructor(setup: ResolvedAssessment, timing: Partial<EngineTiming> = {}, coaching: Coaching = {}) {
     this.viewAdvice = viewAdvice(setup.definition, setup.focus, 'laptop');
     this.setup = setup;
     this.timing = { ...DEFAULT_TIMING, ...timing };
+    this.reference = coaching.reference ?? null;
   }
 
   get targetReps(): number {
@@ -476,6 +537,8 @@ export class AssessmentEngine {
             attempt.samples = [attempt.best];
             const shortfall = this.close(attempt, false, 'target-not-reached', now);
             this.reps.push(shortfall);
+            this.reaches.push(attempt.bestProgress);
+            if (attempt.encouragedAt !== null && attempt.bestProgress < attempt.encouragedLevel + GAIN) this.fruitless += 1;
             emit('attempt-rejected', { rep: shortfall, reason: 'target-not-reached' });
             attempt = this.attempt = this.open(now);
           }
@@ -484,20 +547,28 @@ export class AssessmentEngine {
           attempt.bestProgress = 0;
           attempt.best = null;
           attempt.counted = false;
+          attempt.stillSince = null;
+          attempt.encouragedAt = null;
+          attempt.encouragedLevel = 0;
           if (sample) {
             this.restSamples.push(sample);
             if (this.restSamples.length > REST_WINDOW) this.restSamples.shift();
           }
         } else if (attempt.leftStartAt === null) {
           attempt.leftStartAt = now;
+          attempt.stillSince = null;
           if (this.restSamples.length >= MIN_REST_SAMPLES) this.startValues = combine(this.restSamples);
         }
         if (target.state === 'met' && sample) {
           attempt.reachedAt = now;
           attempt.holdMs = 0;
           attempt.samples = [sample];
+          attempt.metTarget = true;
           this.phase = 'holding';
           emit('target-detected');
+        } else if (sample && start.state !== 'met' && attempt.leftStartAt !== null && !attempt.counted) {
+          const coached = this.coach(attempt, frame, sample, target.failing, now);
+          if (coached) emit(coached);
         }
         break;
       }
@@ -505,7 +576,8 @@ export class AssessmentEngine {
       case 'holding': {
         const attempt = this.attempt as Attempt;
         if (sample) this.track(attempt, sample, frame);
-        if (target.state === 'met' && sample) {
+        if (target.state === 'met') attempt.metTarget = true;
+        if (sample && this.holds(attempt, frame, sample, target)) {
           attempt.holdMs += step;
           attempt.samples.push(sample);
           if (attempt.holdMs >= this.holdMs) {
@@ -520,6 +592,7 @@ export class AssessmentEngine {
             } else {
               this.pending = this.close(attempt, true, null, now);
             }
+            this.reaches.push(attempt.ownLevel !== null && !attempt.metTarget ? attempt.ownLevel : 1);
             this.phase = 'release';
             this.returnSince = null;
           }
@@ -528,7 +601,15 @@ export class AssessmentEngine {
           if (attempt.holdMs >= this.timing.minAttemptMs) {
             const rejected = this.close(attempt, false, 'hold-too-short', now);
             this.reps.push(rejected);
+            this.reaches.push(attempt.ownLevel !== null && !attempt.metTarget ? attempt.ownLevel : 1);
             emit('attempt-rejected', { rep: rejected, reason: 'hold-too-short' });
+          } else if (attempt.ownLevel !== null && !attempt.metTarget && attempt.best) {
+            // Let go as soon as their own range was accepted: kept, as a movement that fell short, with how far it went.
+            attempt.samples = [attempt.best];
+            const shortfall = this.close(attempt, false, 'target-not-reached', now);
+            this.reps.push(shortfall);
+            this.reaches.push(attempt.bestProgress);
+            emit('attempt-rejected', { rep: shortfall, reason: 'target-not-reached' });
           }
           this.attempt = this.open(now);
           this.attempt.leftStartAt = now;
@@ -540,7 +621,7 @@ export class AssessmentEngine {
 
       case 'release': {
         const attempt = this.attempt;
-        if (attempt && sample && target.state === 'met' && this.pending) {
+        if (attempt && sample && this.pending && this.holds(attempt, frame, sample, target)) {
           // Still holding: the hold simply gets longer.
           attempt.holdMs += step;
           attempt.samples.push(sample);
@@ -618,7 +699,96 @@ export class AssessmentEngine {
       bestProgress: 0,
       best: null,
       counted: false,
+      stillSince: null,
+      stillLow: 0,
+      stillHigh: 0,
+      encouragedAt: null,
+      encouragedLevel: 0,
+      ownLevel: null,
+      ownReason: null,
+      metTarget: false,
     };
+  }
+
+  /**
+   * A movement on its way to the target: whether it has stalled short of it, and if so
+   * what to do. Asks once for a little more, unless that has not helped before or the
+   * person is already as far as usual; otherwise takes where they are as their own end
+   * range and moves to holding it. Returns the event to raise, if any.
+   */
+  private coach(attempt: Attempt, frame: TrackedFrame, sample: Sample, failing: readonly Criterion[], now: number): 'encouraged' | 'own-range' | null {
+    const reached = this.progressOf(frame, sample.primary);
+    const low = Math.min(attempt.stillLow, reached);
+    const high = Math.max(attempt.stillHigh, reached);
+    if (attempt.stillSince === null || high - low > STILL_BAND) {
+      // Moving on, or coming back: not resting, so the clock starts again from here.
+      attempt.stillSince = now;
+      attempt.stillLow = reached;
+      attempt.stillHigh = reached;
+      return null;
+    }
+    attempt.stillLow = low;
+    attempt.stillHigh = high;
+    // Still on the way, coming back, not far enough to count as a movement, or the form is wrong (that has its own hint).
+    if (now - attempt.stillSince < (attempt.encouragedAt === null ? STALL_MS : AFTER_ASKING_MS)) return null;
+    if (attempt.bestProgress < SHORTFALL_PROGRESS || reached < attempt.bestProgress - NEAR_BEST) return null;
+    const primary = this.setup.definition.primary;
+    if (failing.some((criterion) => criterion.metric !== primary)) return null;
+
+    const usual = this.reachesUsual(sample.primary);
+    if (attempt.encouragedAt === null && !usual && this.fruitless < MAX_FRUITLESS) {
+      attempt.encouragedAt = now;
+      attempt.encouragedLevel = attempt.bestProgress;
+      attempt.stillSince = null;
+      return 'encouraged';
+    }
+    if (attempt.encouragedAt !== null && attempt.bestProgress < attempt.encouragedLevel + GAIN) this.fruitless += 1;
+    // The middle of where it has been resting, not one noisy frame.
+    attempt.ownLevel = (attempt.stillLow + attempt.stillHigh) / 2;
+    attempt.ownReason = usual ? 'usual' : 'stalled';
+    attempt.reachedAt = now;
+    attempt.holdMs = 0;
+    attempt.samples = [sample];
+    this.phase = 'holding';
+    return 'own-range';
+  }
+
+  /** Whether the person is already as far as they usually get in this assessment. */
+  private reachesUsual(primary: number): boolean {
+    if (this.reference === null) return false;
+    const goal = this.setup.definition.target.find((criterion) => criterion.metric === this.setup.definition.primary);
+    if (!goal) return false;
+    const margin = HYSTERESIS[goal.metric === 'opposition' ? 'palm' : 'deg'] / 2;
+    return goal.cmp === 'at-least' ? primary >= this.reference - margin : primary <= this.reference + margin;
+  }
+
+  /** Whether the position being held is still held: the target, or the person's own end range with the form still right. */
+  private holds(attempt: Attempt, frame: TrackedFrame, sample: Sample, target: PostureCheck): boolean {
+    if (target.state === 'met') return true;
+    if (attempt.ownLevel === null || target.state === 'unknown') return false;
+    const primary = this.setup.definition.primary;
+    if (target.failing.some((criterion) => criterion.metric !== primary)) return false;
+    return this.progressOf(frame, sample.primary) >= attempt.ownLevel - this.marginOf();
+  }
+
+  /** The hysteresis margin as a share of the way from the start to the target. */
+  private marginOf(): number {
+    const { definition, params } = this.setup;
+    const goal = definition.target.find((criterion) => criterion.metric === definition.primary);
+    if (!goal) return 0;
+    const limit = params[goal.param];
+    if (definition.primary === 'opposition') {
+      const span = Math.abs(limit - (this.startValues?.primary ?? limit));
+      return span < 1e-9 ? 0 : HYSTERESIS.palm / span;
+    }
+    return limit <= 0 ? 0 : HYSTERESIS.deg / limit;
+  }
+
+  /** The movements have been getting smaller: the last two went well short of the session's furthest. */
+  private restAdvised(): boolean {
+    if (this.reaches.length < 3) return false;
+    const furthest = Math.max(...this.reaches);
+    return furthest >= 0.5 && this.reaches.slice(-2).every((reach) => reach < furthest * TIRING);
   }
 
   private threshold(criterion: Criterion): number {
@@ -713,6 +883,7 @@ export class AssessmentEngine {
       returned: false,
       view: attempt.view,
       usable: attempt.frames === 0 ? 1 : Math.round((attempt.usableFrames / attempt.frames) * 100) / 100,
+      ...(attempt.ownLevel !== null && !attempt.metTarget && rejectReason !== 'target-not-reached' ? { ownLimit: true } : {}),
     };
   }
 
@@ -743,6 +914,8 @@ export class AssessmentEngine {
       events,
       lastEvent: this.lastEvent,
       elapsedMs: this.elapsedMs(),
+      ownRange: (this.phase === 'holding' || this.phase === 'release') && this.attempt?.ownLevel != null && !this.attempt.metTarget,
+      advice: this.phase !== 'complete' && this.restAdvised() ? 'rest' : null,
     };
   }
 
@@ -796,10 +969,15 @@ export class AssessmentEngine {
         const hinted = failing.length === 1 && failing[0].hint ? failing[0].hint : null;
         const others = this.setup.definition.target.length - failing.length;
         if (hinted && others > 0) return { tone: 'active', text: hinted };
+        const asked = this.attempt?.encouragedAt;
+        if (asked != null && this.lastAt - asked < ENCOURAGE_SHOWN_MS) return { tone: 'active', text: COACHING.further };
         return { tone: 'active', text: cues.move };
       }
-      case 'holding':
+      case 'holding': {
+        const attempt = this.attempt;
+        if (attempt?.ownLevel != null && !attempt.metTarget) return { tone: 'good', text: attempt.ownReason === 'usual' ? COACHING.usual : COACHING.own };
         return { tone: 'good', text: cues.hold };
+      }
       case 'release':
         return { tone: 'good', text: this.pending ? `Recorded. ${cues.release}` : cues.release };
       default:
@@ -807,6 +985,13 @@ export class AssessmentEngine {
     }
   }
 }
+
+/** What is said while coaching. Never "push", never "force". */
+export const COACHING = {
+  further: 'A little further, only if it’s comfortable',
+  own: 'That’s your range today. Hold it there',
+  usual: 'As far as last time. Hold it there',
+} as const;
 
 // ---------- Small statistics ----------
 

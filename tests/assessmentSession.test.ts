@@ -23,6 +23,7 @@ import type { AssessmentSession, RepRecord } from '../src/assessment/types';
 import { makeSeedAssessment, seedAssessmentSessions } from '../src/demo/assessmentSeed';
 import { createSeedState } from '../src/demo/seed';
 import { DemoStore } from '../src/demo/store';
+import { POSES, rigPoseAt } from '../src/components/hand3d/poses';
 import { syntheticFreeTracking, syntheticRecordingFor } from '../src/features/movement/syntheticDemo';
 import { yawForView } from '../src/tracking/handModel';
 import { repetitionKeys, synthesise } from '../src/tracking/recording';
@@ -312,10 +313,46 @@ describe('synthetic replays', () => {
           const label = `${id} ${hand} ${finger}`;
           expect(result.reps.filter((rep) => rep.valid), label).toHaveLength(Math.round(setup.params.reps));
           expect(result.reps.filter((rep) => rep.rejectReason === 'hold-too-short'), label).toHaveLength(1);
+          // In the composite fist the last shows the coaching: stopped short, asked once for a little more, then held at its own range.
+          const coached = id === 'composite-fist';
+          expect(result.reps.filter((rep) => rep.ownLimit), label).toHaveLength(coached ? 1 : 0);
+          expect(result.events.filter((event) => event.type === 'encouraged'), label).toHaveLength(coached ? 1 : 0);
           expect(result.states[result.states.length - 1].phase, label).toBe('complete');
         }
       }
     }
+  });
+
+  it('carry a script for the porcelain hand, timed like the landmarks', () => {
+    for (const id of ASSESSMENT_ORDER) {
+      for (const hand of ['left', 'right'] as const) {
+        const recording = syntheticRecordingFor(resolveAssessment(id, 'index'), hand);
+        const rig = recording.rig;
+        expect(rig, id).toBeDefined();
+        expect(rig?.side).toBe(hand);
+        expect(rig?.loop).toBe(false);
+        const last = rig?.keys[rig.keys.length - 1].at ?? 0;
+        expect(Math.round(last * 30)).toBe(recording.frames.length - 1);
+        // Starts and ends where it began, and moves away in between.
+        expect(rigPoseAt(rig?.keys ?? [], 0)).toEqual(rigPoseAt(rig?.keys ?? [], last));
+        expect(rig?.keys.some((key) => key.pose !== rig.keys[0].pose && JSON.stringify(key.pose) !== JSON.stringify(rig.keys[0].pose))).toBe(true);
+      }
+    }
+    expect(syntheticFreeTracking('left').rig?.loop).toBe(true);
+  });
+
+  it('move the porcelain hand fingers first and thumb last when closing', () => {
+    const keys = [
+      { at: 0, pose: POSES.open },
+      { at: 1, pose: POSES.fist },
+    ];
+    expect(rigPoseAt(keys, -1)).toEqual(POSES.open);
+    expect(rigPoseAt(keys, 2)).toEqual(POSES.fist);
+    const early = rigPoseAt(keys, 0.4);
+    expect(early.fingers.index.pip).toBeGreaterThan(0);
+    expect(early.thumb.cmcFlex).toBe(0);
+    const late = rigPoseAt(keys, 0.9);
+    expect(late.thumb.cmcFlex).toBeGreaterThan(0);
   });
 
   it('provide a free-tracking sequence', () => {

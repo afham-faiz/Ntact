@@ -5,7 +5,7 @@
  */
 import { useCallback, useMemo, useState } from 'react';
 import { resolveAssessment, protocolFor } from '../../assessment/definitions';
-import { buildSession, previousOf } from '../../assessment/session';
+import { buildSession, previousOf, usualOf } from '../../assessment/session';
 import type { AssessmentId, AssessmentSession } from '../../assessment/types';
 import { Button, cx } from '../../components/ui';
 import { demoStore, newId } from '../../demo/store';
@@ -66,8 +66,10 @@ export function AssessmentFlow({
 }) {
   // Who and what this session is for, fixed when it opens.
   const [subject] = useState(() => {
-    const protocol = protocolFor(demoStore.getState().assessmentProtocols, patient.id);
-    return { patient, setup: resolveAssessment(assessmentId, patient.finger, protocol.overrides[assessmentId]) };
+    const state = demoStore.getState();
+    const protocol = protocolFor(state.assessmentProtocols, patient.id);
+    const setup = resolveAssessment(assessmentId, patient.finger, protocol.overrides[assessmentId]);
+    return { patient, setup, reference: usualOf(state.assessmentSessions ?? [], patient.id, assessmentId, setup.focus) };
   });
   const [useReplay, setUseReplay] = useState(replay);
   const [round, setRound] = useState(0);
@@ -155,6 +157,7 @@ export function AssessmentFlow({
       // Going again keeps the choices already made: straight back to the camera.
       autoStart={(autoStart || round > 0) && !useReplay}
       detectHand={detectHand}
+      reference={useReplay ? null : subject.reference}
       onClose={onExit}
       onFinished={finished}
       onUseBackup={useReplay ? undefined : () => setUseReplay(true)}

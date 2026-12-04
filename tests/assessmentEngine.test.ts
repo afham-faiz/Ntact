@@ -8,7 +8,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { DEFINITIONS, resolveAssessment, viewAdvice } from '../src/assessment/definitions';
-import { replay } from '../src/assessment/session';
+import { COACHING } from '../src/assessment/engine';
+import { replay, summariseSession } from '../src/assessment/session';
 import type { Hand } from '../src/domain/types';
 import { blendPose, oppositionPose, postureOf, yawForView, type HandPose } from '../src/tracking/handModel';
 import { repetitionKeys, synthesise, type SequenceKey, type SequenceOptions } from '../src/tracking/recording';
@@ -80,8 +81,8 @@ describe('false repetitions', () => {
   const setup = resolveAssessment('composite-fist', 'index');
 
   it('does not count a movement that stops short of the configured threshold, and records how far it went', () => {
-    // 40% of a fist is about 98 degrees of combined flexion; the threshold is a change of 120.
-    const { reps, states, events } = replay(synthesise(fist('right', 3, { amount: 0.4 }), view('palmar', 'right')), setup);
+    // 40% of a fist is about 98 degrees of combined flexion; the threshold is a change of 120. Each try comes back before it settles.
+    const { reps, states, events } = replay(synthesise(fist('right', 3, { amount: 0.4, hold: 0.5 }), view('palmar', 'right')), setup);
     expect(states.some((state) => state.phase === 'ready')).toBe(true);
     expect(states.some((state) => state.phase === 'holding')).toBe(false);
     expect(reps.filter((rep) => rep.valid)).toHaveLength(0);
@@ -185,6 +186,67 @@ describe('false repetitions', () => {
     expect(states[states.length - 1].phase).toBe('positioning');
     expect(states[states.length - 1].blockers).toContain('not-at-start');
     expect(states[states.length - 1].feedback.text).toBe(DEFINITIONS['composite-fist'].cues.start);
+  });
+});
+
+describe('coaching', () => {
+  const setup = resolveAssessment('composite-fist', 'index');
+  const kinds = (events: { type: string }[]) => events.map((event) => event.type).filter((type) => type === 'encouraged' || type === 'own-range');
+
+  it('asks once for a little more when a movement stalls short, then records the person’s own range, held', () => {
+    // 38% of a fist is about 93 degrees of combined flexion, short of the change of 120 the fist is recognised by.
+    const keys = repetitionKeys({ side: 'right', from: 'open', to: 'fist', reps: 1, amount: 0.38, hold: 6 });
+    const { reps, events, states } = replay(synthesise(keys, view('palmar', 'right')), resolveAssessment('composite-fist', 'index', { params: { reps: 1 } }));
+    expect(kinds(events)).toEqual(['encouraged', 'own-range']);
+    expect(states.some((state) => state.feedback.text === COACHING.further)).toBe(true);
+    expect(states.some((state) => state.feedback.text === COACHING.own && state.ownRange)).toBe(true);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].valid).toBe(true);
+    expect(reps[0].ownLimit).toBe(true);
+    expect(reps[0].holdMs).toBeGreaterThanOrEqual(2000);
+    // What was held is what the hand did: about 38% of a fist.
+    expect(reps[0].primary as number).toBeGreaterThan(85);
+    expect(reps[0].primary as number).toBeLessThan(100);
+    expect(summariseSession(reps, setup, 'palmar').ownLimitReps).toBe(1);
+  });
+
+  it('records a movement that reaches the target as usual, without asking for more', () => {
+    const { reps, events } = replay(synthesise(fist('right', 3), view('palmar', 'right')), setup);
+    expect(kinds(events)).toEqual([]);
+    expect(reps.every((rep) => rep.valid && !rep.ownLimit)).toBe(true);
+  });
+
+  it('does not ask for more when the person is already as far as usual', () => {
+    const keys = repetitionKeys({ side: 'right', from: 'open', to: 'fist', reps: 1, amount: 0.38, hold: 6 });
+    const { reps, events, states } = replay(synthesise(keys, view('palmar', 'right')), resolveAssessment('composite-fist', 'index', { params: { reps: 1 } }), { coaching: { reference: 90 } });
+    expect(kinds(events)).toEqual(['own-range']);
+    expect(states.some((state) => state.feedback.text === COACHING.usual)).toBe(true);
+    expect(reps[0].ownLimit).toBe(true);
+  });
+
+  it('stops asking once asking has twice brought no further movement', () => {
+    const keys = repetitionKeys({ side: 'right', from: 'open', to: 'fist', reps: 3, amount: 0.38, hold: 6 });
+    const { events } = replay(synthesise(keys, view('palmar', 'right')), setup);
+    expect(kinds(events)).toEqual(['encouraged', 'own-range', 'encouraged', 'own-range', 'own-range']);
+  });
+
+  it('suggests a rest when the movements keep getting smaller, and never stops the session itself', () => {
+    const keys = repetitionKeys({ side: 'right', from: 'open', to: 'fist', reps: 3, amount: [1, 0.36, 0.36], hold: 6 });
+    const { reps, states } = replay(synthesise(keys, view('palmar', 'right')), resolveAssessment('composite-fist', 'index', { params: { reps: 4 } }));
+    expect(reps.filter((rep) => rep.valid)).toHaveLength(3);
+    expect(states[states.length - 1].advice).toBe('rest');
+    expect(states[states.length - 1].phase).not.toBe('complete');
+    // Not before the movements had shrunk twice.
+    const first = states.findIndex((state) => state.advice === 'rest');
+    expect(states.slice(0, first).filter((state) => state.events.some((event) => event.type === 'rep-recorded'))).toHaveLength(2);
+  });
+
+  it('does not take a movement with the wrong form as the person’s own range', () => {
+    // A hook asks for straight knuckles. Most of a fist bends them too far, so it is never accepted as a hook at the person's own range.
+    const keys = repetitionKeys({ side: 'right', from: 'open', to: 'fist', reps: 1, amount: 0.7, hold: 6 });
+    const { reps, events } = replay(synthesise(keys, view('palmar', 'right')), resolveAssessment('hook-fist', 'index', { params: { reps: 1 } }));
+    expect(kinds(events)).toEqual([]);
+    expect(reps.every((rep) => !rep.valid)).toBe(true);
   });
 });
 

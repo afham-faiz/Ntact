@@ -73,12 +73,6 @@ function weekActivity(state: DemoState, today: DateKey): { logged: number; possi
 }
 
 /** Triage marker: a small square. Colour is backed by the wording beside it. */
-const MARK: Record<TriageLevel, string> = {
-  RED: 'bg-wine-600',
-  AMBER: 'bg-amber-500',
-  GREEN: 'border border-ink/45 bg-transparent',
-};
-
 const LEVEL_TEXT: Record<TriageLevel, string> = {
   RED: 'text-wine-600',
   AMBER: 'text-amber-700',
@@ -86,14 +80,15 @@ const LEVEL_TEXT: Record<TriageLevel, string> = {
 };
 
 function Stat({
-  mark,
+  tone,
   value,
   label,
   note,
   selected,
   onSelect,
 }: {
-  mark?: string;
+  /** The label's colour, for the triage level it counts. */
+  tone?: string;
   value: React.ReactNode;
   label: string;
   note: string;
@@ -102,8 +97,7 @@ function Stat({
 }) {
   const body = (
     <>
-      <span className="flex min-h-10 items-start gap-2 text-[13.5px] font-semibold leading-5 text-ink-soft [&>span:first-child]:mt-[5px]">
-        {mark ? <span className={cx('size-2.5 shrink-0 rounded-[2px]', mark)} aria-hidden="true" /> : null}
+      <span className={cx('flex min-h-10 items-start text-[13.5px] font-semibold leading-5', tone ?? 'text-ink-soft')}>
         {label}
       </span>
       <span className="serif nums block pt-2 text-[44px] leading-[44px] text-ink">{value}</span>
@@ -184,9 +178,9 @@ export function WorklistPage() {
 
       {/* Summary: one panel, four cells. The triage cells filter the list. */}
       <div className="glass grid overflow-hidden rounded-[22px] sm:grid-cols-3 [&>*]:border-rule sm:[&>*]:border-l sm:[&>*:first-child]:border-l-0">
-        <Stat mark={MARK.RED} value={counts.RED} label="Same-day review" note="Wound, skin or pain: look today" selected={filter === 'RED'} onSelect={() => toggle('RED')} />
-        <Stat mark={MARK.AMBER} value={counts.AMBER} label="Review soon" note="A rule has been met" selected={filter === 'AMBER'} onSelect={() => toggle('AMBER')} />
-        <Stat mark={MARK.GREEN} value={counts.GREEN} label="No current review trigger" note="Can be considered for patient-initiated follow-up" selected={filter === 'GREEN'} onSelect={() => toggle('GREEN')} />
+        <Stat tone={LEVEL_TEXT.RED} value={counts.RED} label="Same-day review" note="Wound, skin or pain: look today" selected={filter === 'RED'} onSelect={() => toggle('RED')} />
+        <Stat tone={LEVEL_TEXT.AMBER} value={counts.AMBER} label="Review soon" note="A rule has been met" selected={filter === 'AMBER'} onSelect={() => toggle('AMBER')} />
+        <Stat tone={LEVEL_TEXT.GREEN} value={counts.GREEN} label="No current review trigger" note="Can be considered for patient-initiated follow-up" selected={filter === 'GREEN'} onSelect={() => toggle('GREEN')} />
       </div>
 
       {/* Patient table */}
@@ -261,7 +255,6 @@ export function WorklistPage() {
                   <tr key={row.patient.id} onClick={() => navigate(href)} className="group cursor-pointer border-b border-rule/70 align-middle last:border-b-0 hover:bg-floor/70">
                     <td className="py-4 pl-6 pr-4">
                       <span className={cx('flex items-center gap-2.5 text-[14.5px] font-bold leading-5', level === 'GREEN' ? 'font-medium text-ink-soft' : LEVEL_TEXT[level])}>
-                        <span className={cx('size-2.5 shrink-0 rounded-[2px]', MARK[level])} aria-hidden="true" />
                         {level === 'GREEN' ? 'No current trigger' : LEVEL_LABEL[level]}
                       </span>
                     </td>

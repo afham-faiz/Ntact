@@ -11,7 +11,7 @@ import { frameObservations, ReplayCursor, type LandmarkRecording } from '../trac
 import { ENGINE_VERSION, HandTracker, type TrackedFrame, type TrackerConfig } from '../tracking/tracker';
 import { median } from '../tracking/vec';
 import type { ResolvedAssessment } from './definitions';
-import { AssessmentEngine, deviation, type EngineEvent, type EngineState, type EngineTiming } from './engine';
+import { AssessmentEngine, deviation, type EngineEvent, type EngineState, type EngineTiming, type Coaching } from './engine';
 import type {
   AssessmentSession,
   AssessmentSource,
@@ -61,8 +61,10 @@ export function summariseSession(reps: readonly RepRecord[], setup: ResolvedAsse
     if (Object.keys(entry).length > 0) joints[digit] = entry;
   }
 
+  const ownLimit = valid.filter((rep) => rep.ownLimit).length;
   return {
     validReps: valid.length,
+    ...(ownLimit > 0 ? { ownLimitReps: ownLimit } : {}),
     rejectedReps: reps.length - valid.length,
     targetReps: target,
     completed: valid.length >= target,
@@ -184,6 +186,20 @@ export function sessionsOf(sessions: readonly AssessmentSession[], patientId: st
     .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 }
 
+/**
+ * What this person usually holds in an assessment: the median of their last three
+ * camera sessions' figures for the same finger. Null without one. Never from a
+ * synthetic replay or example data, which are not this person. Used only to decide
+ * whether to encourage; it is not a target.
+ */
+export function usualOf(sessions: readonly AssessmentSession[], patientId: string, assessmentId: string, focus: Finger): number | null {
+  const own = sessionsOf(sessions, patientId, assessmentId)
+    .filter((session) => session.source === 'camera' && session.focus === focus && session.summary.primary.median !== null)
+    .slice(-3)
+    .map((session) => session.summary.primary.median as number);
+  return median(own);
+}
+
 /** Whether a session's figures deserve a caution mark when they are shown. */
 export function qualityConcerns(session: AssessmentSession): string[] {
   const concerns: string[] = [];
@@ -301,10 +317,10 @@ export interface ReplayResult {
 export function replay(
   recording: LandmarkRecording,
   setup: ResolvedAssessment,
-  options: { hand?: Hand | null; timing?: Partial<EngineTiming>; tracker?: Partial<TrackerConfig>; keepFrames?: boolean } = {},
+  options: { hand?: Hand | null; timing?: Partial<EngineTiming>; tracker?: Partial<TrackerConfig>; keepFrames?: boolean; coaching?: Coaching } = {},
 ): ReplayResult {
   const tracker = new HandTracker(options.tracker);
-  const engine = new AssessmentEngine(setup, options.timing);
+  const engine = new AssessmentEngine(setup, options.timing, options.coaching);
   const cursor = new ReplayCursor(recording);
   const events: EngineEvent[] = [];
   const states: EngineState[] = [];
