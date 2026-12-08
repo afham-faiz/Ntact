@@ -284,7 +284,12 @@ export class LiveRun {
       luma: recording ? null : this.luma,
       motion: recording ? null : this.motion,
       onFrame: (frame, perf, observations) => this.onFrame(frame, perf, observations),
-      onEnded: () => this.finish(),
+      // The recording has run out: finish once the line being said has been said.
+      onEnded: () => {
+        const left = this.cues.remainingSpeechMs();
+        if (left > 0) window.setTimeout(() => this.finish(), left + 250);
+        else this.finish();
+      },
     });
     this.publish({ status: 'live' });
     this.loop.start();
@@ -324,7 +329,7 @@ export class LiveRun {
       }
       if (state.feedback.text !== this.lastSpokenText) {
         this.lastSpokenText = state.feedback.text;
-        this.cues.say(state.feedback.text, frame.t, urgent);
+        this.cues.say(state.feedback.text);
       }
     }
 
@@ -345,8 +350,8 @@ export class LiveRun {
     }
 
     if (state?.phase === 'complete' && state.events.some((event) => event.type === 'complete')) {
-      // Let the last ring finish before the summary takes over.
-      window.setTimeout(() => this.finish(), 900);
+      // Let the last ring finish, and the last spoken line ("All repetitions recorded"), before the summary takes over.
+      window.setTimeout(() => this.finish(), finishDelayMs(this.cues.remainingSpeechMs()));
     }
   }
 
@@ -528,6 +533,11 @@ function describe(frame: TrackedFrame): TrackingSnapshot {
     size: frame.quality.size,
     facing: frame.view?.facing ?? null,
   };
+}
+
+/** How long the screen stays after the last repetition: long enough for the ring, and for whatever is being said, plus a breath. */
+export function finishDelayMs(speechLeftMs: number): number {
+  return Math.min(4000, Math.max(900, speechLeftMs + 450));
 }
 
 function readings(frame: TrackedFrame): LiveSnapshot['joints'] {

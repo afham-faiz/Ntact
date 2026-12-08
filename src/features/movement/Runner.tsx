@@ -13,7 +13,7 @@
  * one dark surface.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowCounterClockwise, Bug, CameraRotate, Check, Lifebuoy, Pause, Play, SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, Bug, CameraRotate, Check, Lifebuoy, Pause, Play, SpeakerHigh, SpeakerSlash, UserSound, X } from '@phosphor-icons/react';
 import { METRIC_WORDS, nearestDigit, type ResolvedAssessment } from '../../assessment/definitions';
 import { QUALITY_GUIDANCE, type EnginePhase, type EngineState } from '../../assessment/engine';
 import type { CameraSetup } from '../../assessment/types';
@@ -639,7 +639,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
   const feedback = engine?.feedback ?? null;
   const freeReason = snapshot.tracking?.reasons[0];
   // Free tracking gives the same guidance an assessment would, without the "hold still" that only matters before a measurement.
-  const freeText = !setup && snapshot.tracking ? (freeReason && freeReason !== 'settling' ? QUALITY_GUIDANCE[freeReason] : 'Tracking. Move your fingers') : null;
+  const freeText = !setup && snapshot.tracking ? (freeReason && freeReason !== 'settling' && freeReason !== 'unstable' ? QUALITY_GUIDANCE[freeReason] : 'Tracking. Move your fingers') : null;
   const banner = feedback?.text ?? freeText;
   const tone = feedback?.tone ?? (snapshot.tracking?.usable ? 'good' : 'guide');
   const recordingNow = engine !== null && !engine.paused && ['ready', 'holding', 'release'].includes(engine.phase);
@@ -971,6 +971,26 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
                   {sound ? <SpeakerHigh size={19} aria-hidden="true" /> : <SpeakerSlash size={19} aria-hidden="true" />}
                 </button>
                 </Tip>
+                {setup ? (
+                  <Tip text={voice ? 'Spoken instructions are on. Tap to stop them.' : 'Hear each instruction read out, for when you can’t see the screen.'}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // A tap, so the browser allows the voice to play.
+                        run?.cues.unlock();
+                        setVoice((value) => {
+                          writePreference(PREFERENCES.voice, value ? 'off' : 'on');
+                          return !value;
+                        });
+                      }}
+                      aria-label={voice ? 'Turn spoken instructions off' : 'Turn spoken instructions on'}
+                      aria-pressed={voice}
+                      className={cx(iconButton, voice && '!border-ink !bg-ink !text-white')}
+                    >
+                      <UserSound size={19} aria-hidden="true" />
+                    </button>
+                  </Tip>
+                ) : null}
                 {!recording && cameras > 1 && live ? (
                   <Tip text="Switch between the front and rear cameras.">
                     <button type="button" onClick={() => void run?.flip()} aria-label="Switch between the front and rear cameras" className={iconButton}>

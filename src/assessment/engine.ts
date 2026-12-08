@@ -284,7 +284,8 @@ const SHORTFALL_PROGRESS = 0.35;
 const SHORTFALL_MS = 500;
 
 /** What to say for each thing that stops a frame being used. Instructions, not diagnoses. */
-export const QUALITY_GUIDANCE: Record<Exclude<Blocker, 'view' | 'hidden' | 'not-at-start'>, string> = {
+/** What to say for each thing that stops a frame counting. Unsteady tracking has no line of its own: the frame is still left out, and the instruction carries on. */
+export const QUALITY_GUIDANCE: Record<Exclude<Blocker, 'view' | 'hidden' | 'not-at-start' | 'unstable'>, string> = {
   'no-hand': 'Show your hand to the camera',
   'tracking-held': 'Hold still, finding your hand again',
   clipped: 'Keep your whole hand in view',
@@ -292,7 +293,6 @@ export const QUALITY_GUIDANCE: Record<Exclude<Blocker, 'view' | 'hidden' | 'not-
   'too-close': 'Move your hand slightly farther away',
   'device-moving': 'Hold the phone as still as you can',
   'moving-fast': 'Keep your hand in one place',
-  unstable: 'Tracking is unsteady. Try brighter, even light',
   settling: 'Hold still for a moment',
 };
 
@@ -964,13 +964,14 @@ export class AssessmentEngine {
     if (this.paused) return { tone: 'guide', text: 'Paused' };
     if (frame.status === 'lost') return { tone: 'guide', text: QUALITY_GUIDANCE['no-hand'] };
 
-    const first = blockers[0];
+    // Unsteady tracking is passed over: anything else in the way is still said.
+    const first = blockers.find((blocker) => blocker !== 'unstable');
     if (first === 'view') return { tone: 'guide', text: viewAdvice };
     if (first === 'hidden') return { tone: 'guide', text: `The joints being assessed are hidden. ${viewAdvice}` };
     if (first && first !== 'not-at-start') {
       // Settling is only worth saying before a session is under way.
       if (first === 'settling' && this.phase !== 'searching' && this.phase !== 'positioning') return this.phaseCue(failing);
-      return { tone: first === 'unstable' || first === 'device-moving' ? 'caution' : 'guide', text: QUALITY_GUIDANCE[first] };
+      return { tone: first === 'device-moving' ? 'caution' : 'guide', text: QUALITY_GUIDANCE[first] };
     }
     if (this.phase === 'positioning') return { tone: 'guide', text: cues.start };
     return this.phaseCue(failing);

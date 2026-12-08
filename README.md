@@ -43,6 +43,19 @@ npx vercel --prod
 
 Bluetooth needs the `https://` address, so the deployed site (or `localhost` on the demo laptop) is what the wearable is tested against. Do not deploy from, or to, the older `sensebridge` project: it is a separate folder and a separate Vercel project.
 
+## Spoken instructions
+
+Sessions can read their instructions aloud. The recordings in `public/voice/` (ElevenLabs, voice Archer, model Eleven v4) are committed and served with the site; a line without a recording is said by the device's own voice. Nothing is sent to ElevenLabs during a session: the clips are plain files. The API key lives only in `.env.local`, which is neither committed nor uploaded.
+
+To record them, put `ELEVENLABS_API_KEY=...` in `.env.local`, then:
+
+```bash
+npx vite-node scripts/voice/generate.ts credits
+npx vite-node scripts/voice/generate.ts all
+```
+
+Every line a session can say is listed in `src/features/movement/voiceLines.ts`; a test fails if one has no recording. A rerun records only new or reworded lines.
+
 ## Using the real wearable
 
 1. Use Chrome or Edge on Windows (or Chrome on Android). iPhone, iPad and Firefox cannot use Bluetooth from a web page.

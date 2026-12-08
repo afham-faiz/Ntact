@@ -1,0 +1,21 @@
+# What a Vercel deploy leaves out: the same as .gitignore. The .env files (the ElevenLabs key) are never uploaded.
+node_modules
+dist
+*.local
+.vite
+coverage
+docs/screenshots/_tmp
+.gstack/
+
+.vercel
+.env*
+
+# MediaPipe runtime, copied from node_modules at dev and build time
+public/mediapipe
+
+# Local-only recordings and lab inputs (never committed)
+local/
+
+# TypeScript build cache
+*.tsbuildinfo
+
