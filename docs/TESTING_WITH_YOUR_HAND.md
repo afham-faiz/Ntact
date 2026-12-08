@@ -88,7 +88,7 @@ Press `2`. Click the bug icon to open the developer view.
 
 ## 3. An assessment (5 minutes)
 
-Press `3`, **Composite fist**, your hand, **Begin the assessment**, **Start camera**.
+Press `3`, **Full fist**, your hand, **Begin the assessment**, **Start camera**.
 
 - [ ] Open hand, held still: "Starting position found. Hold it", then "Close your hand into a comfortable fist"
 - [ ] Fist: "Hold it there", and the ring fills over two seconds

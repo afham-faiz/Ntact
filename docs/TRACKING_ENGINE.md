@@ -148,7 +148,7 @@ Standard tendon-gliding positions (Wehbé and Hunter, 1985) and thumb opposition
 
 | Assessment | Start (absolute) | Target (change from the start) | View asked for in front of a camera | Under a hand-held phone | Status |
 | --- | --- | --- | --- | --- | --- |
-| Composite fist | composite ≤ 75° | composite +120° | palm-on | palm up on a table | core |
+| Full fist (composite fist) | composite ≤ 75° | composite +120° | palm-on | palm up on a table | core |
 | Hook fist | composite ≤ 75° | PIP + DIP +85°, MCP no more than +45° | palm-on | palm up on a table | core |
 | Tabletop | composite ≤ 75° | MCP +45°, PIP + DIP no more than +45° | side-on, little-finger edge | side-on, thumb side up | core |
 | Thumb opposition | tip gap ≥ 0.6 palm | tip gap ≤ 0.3 palm (absolute) | palm-on | palm up on a table | exploratory |

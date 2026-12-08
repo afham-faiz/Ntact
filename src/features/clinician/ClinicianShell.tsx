@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { CaretRight, Flag, ListChecks, Question, SlidersHorizontal, type Icon } from '@phosphor-icons/react';
+import { CaretRight, FileText, Flag, ListChecks, Question, SlidersHorizontal, type Icon } from '@phosphor-icons/react';
 import { useDemoState, useToday } from '../../app/hooks';
 import { cx } from '../../components/ui';
 import { deriveFlags } from '../../domain/triage';
@@ -17,10 +17,11 @@ export function ClinicianShell() {
     [state, today],
   );
 
-  // `short` is the label under the icon in the narrow bar, where four have to fit side by side.
+  // `short` is the label under the icon in the narrow bar, where five have to fit side by side.
   const items: { to: string; label: string; short: string; end: boolean; count: number | null; icon: Icon }[] = [
     { to: '/clinician', label: 'Patients', short: 'Patients', end: true, count: null, icon: ListChecks },
     { to: '/clinician/reviews', label: 'Flags to review', short: 'Flags', end: false, count: pendingCount, icon: Flag },
+    { to: '/clinician/reports', label: 'Progress reports', short: 'Reports', end: false, count: null, icon: FileText },
     { to: '/clinician/rules', label: 'Rules', short: 'Rules', end: false, count: null, icon: SlidersHorizontal },
     { to: '/clinician/help', label: 'Help', short: 'Help', end: false, count: null, icon: Question },
   ];
@@ -49,7 +50,7 @@ export function ClinicianShell() {
         </ul>
 
         <nav aria-label="Clinician dashboard" className="px-4 py-4 max-lg:px-3 max-lg:pb-3 max-lg:pt-2 lg:mt-4 lg:py-0">
-          <ul className="flex gap-1 overflow-x-auto max-lg:grid max-lg:grid-cols-4 max-lg:overflow-visible lg:flex-col lg:overflow-visible">
+          <ul className="flex gap-1 overflow-x-auto max-lg:grid max-lg:grid-cols-5 max-lg:overflow-visible lg:flex-col lg:overflow-visible">
             {items.map(({ to, label, short, end, count, icon: ItemIcon }) => (
               <li key={to}>
                 <NavLink

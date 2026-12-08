@@ -12,12 +12,14 @@
  * ground, navy ink, gold for the thing being measured. The camera picture is the
  * one dark surface.
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowCounterClockwise, Bug, CameraRotate, Check, Lifebuoy, Pause, Play, SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react';
 import { METRIC_WORDS, nearestDigit, type ResolvedAssessment } from '../../assessment/definitions';
 import { QUALITY_GUIDANCE, type EnginePhase, type EngineState } from '../../assessment/engine';
 import type { CameraSetup } from '../../assessment/types';
 import { cameraSupport, countCameras, type CameraFailure, type Facing } from '../../camera/cameraStream';
+import { FingerToggles } from '../../components/FingerPicker';
+import { Tip } from '../../components/Tip';
 import { Button, Spinner, cx } from '../../components/ui';
 import type { Finger, Hand } from '../../domain/types';
 import { DIGIT_JOINTS, FINGERS, type Grade, type JointId } from '../../tracking/geometry';
@@ -172,6 +174,79 @@ function JointDials({ joints, digit, list, plain }: { joints: LiveSnapshot['join
       {list.map((joint) => (
         <JointDial key={joint} label={plain ? JOINT_NAME[joint].plain : JOINT_NAME[joint].short} reading={joints?.[digit]?.[joint]} />
       ))}
+    </div>
+  );
+}
+
+/**
+ * The angles of the fingers picked on the screen: dials for one finger, a small
+ * table for several, and a hint when none is picked.
+ */
+function MarkedReadout({ joints, marked, list, plain }: { joints: LiveSnapshot['joints']; marked: readonly Finger[]; list: readonly JointId[]; plain: boolean }) {
+  if (marked.length === 0) {
+    return <p className="rounded-[14px] bg-ink/[0.04] px-3 py-3 text-center text-[13px] leading-5 text-ink-soft">Pick a finger above to see its angles. Until then the whole hand is drawn in white.</p>;
+  }
+  if (marked.length === 1) {
+    const digit = marked[0];
+    return (
+      <div>
+        <p className="mb-1 flex items-baseline justify-between text-[12.5px] leading-4 text-ink-soft">
+          <span className="font-bold text-ink">{digit === 'thumb' ? 'Thumb' : `${FINGER_NAME[digit]} finger`}</span>
+          <span>estimated flexion</span>
+        </p>
+        <JointDials joints={joints} digit={digit} list={digit === 'thumb' ? DIGIT_JOINTS.thumb : list} plain={plain} />
+      </div>
+    );
+  }
+  const columns = list.filter((joint) => joint !== 'ip');
+  const cell = (reading: JointReading | undefined) =>
+    reading && reading.grade !== 'unavailable' ? (
+      <span className={cx(reading.grade === 'inferred' && 'underline decoration-ink/40 decoration-dotted underline-offset-4')}>{reading.deg}°</span>
+    ) : (
+      <span className="text-ink-faint">–</span>
+    );
+  return (
+    <div>
+      <table className="nums w-full table-fixed text-[13px] leading-5" aria-label="Estimated flexion of the marked fingers">
+        <thead>
+          <tr className="text-[11.5px] text-ink-soft">
+            <th scope="col" className="w-[30%] pb-1 text-left font-semibold">
+              <span className="sr-only">Finger</span>
+            </th>
+            {columns.map((joint) => (
+              <th key={joint} scope="col" className="truncate pb-1 text-right font-semibold">
+                {plain ? JOINT_NAME[joint].plain : JOINT_NAME[joint].short}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {marked.map((digit) => (
+            <tr key={digit} className="border-t border-line-soft">
+              <th scope="row" className="py-1.5 text-left font-bold text-ink">
+                <span className="mr-1.5 inline-block size-2 rounded-full bg-[#D9A21A] align-middle" aria-hidden="true" />
+                {FINGER_NAME[digit]}
+              </th>
+              {digit === 'thumb' ? (
+                <>
+                  <td className="py-1.5 text-right font-semibold text-ink">{cell(joints?.thumb?.mcp)}</td>
+                  <td colSpan={columns.length - 1} className="py-1.5 text-right font-semibold text-ink">
+                    <span className="mr-1 text-[11.5px] font-medium text-ink-soft">{plain ? 'End joint' : 'IP'}</span>
+                    {cell(joints?.thumb?.ip)}
+                  </td>
+                </>
+              ) : (
+                columns.map((joint) => (
+                  <td key={joint} className="py-1.5 text-right font-semibold text-ink">
+                    {cell(joints?.[digit]?.[joint])}
+                  </td>
+                ))
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-1 text-[11.5px] leading-4 text-ink-soft short:hidden">Degrees of bend, 0° straight. A dotted line under a number means it was inferred from depth.</p>
     </div>
   );
 }
@@ -440,6 +515,23 @@ export interface RunnerProps {
   className?: string;
 }
 
+function initialMarked(setup: ResolvedAssessment | null): Finger[] {
+  return setup ? [...setup.injured] : ['index'];
+}
+
+/** The five finger buttons with their heading. */
+function FingerPicking({ marked, onChange }: { marked: Finger[]; onChange(next: Finger[]): void }) {
+  return (
+    <div className="mb-3 short:mb-2">
+      <p className="mb-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-4 text-ink-soft">
+        <span className="font-bold text-ink">Fingers to watch</span>
+        <span className="truncate">gold on the picture</span>
+      </p>
+      <FingerToggles value={marked} onChange={onChange} label="Fingers to watch" />
+    </div>
+  );
+}
+
 const iconButton = 'glass grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-white';
 const card = 'glass rounded-[22px] px-4 py-3.5 short:rounded-[18px] short:px-3 short:py-2';
 
@@ -523,10 +615,19 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
     run?.resume();
   }, [run, helpOpen]);
 
-  const [freeDigit, setFreeDigit] = useState<Finger>('index');
+  // The fingers picked on this screen: gold on the picture and on the guide, white for the rest. They start as the fingers marked injured.
+  const [marked, setMarked] = useState<Finger[]>(() => initialMarked(setup));
+  const [markedFor, setMarkedFor] = useState(setup);
+  if (markedFor !== setup) {
+    setMarkedFor(setup);
+    setMarked(initialMarked(setup));
+  }
   useEffect(() => {
-    if (run) run.focusDigit = freeDigit;
-  }, [run, freeDigit]);
+    if (!run) return;
+    run.marked = marked;
+    run.focusDigit = marked[0] ?? 'index';
+  }, [run, marked]);
+  const guideSetup = useMemo(() => (setup ? { ...setup, injured: marked } : null), [setup, marked]);
 
   const support = cameraSupport();
   const engine = snapshot.engine;
@@ -549,7 +650,6 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
   const wrongHand = !detectHand && seenSide !== null && seenSide !== expected && setup !== null;
   // Side-on, the read-out follows the finger the camera can actually see.
   const seenDigit = snapshot.tracking?.view ? nearestDigit(snapshot.tracking.view) : null;
-  const shownDigit: Finger = setup ? (setup.definition.digits === 'fingers' && seenDigit ? seenDigit : setup.focus) : freeDigit;
   const opposition = setup?.definition.primary === 'opposition';
   const guideStage = GUIDE_STAGE[engine?.phase ?? 'searching'];
   const offered = snapshot.help && !dismissed.includes(snapshot.help) && helpOpen === null ? snapshot.help : null;
@@ -562,9 +662,11 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
     <div className={cx('@container relative flex min-h-0 flex-1 flex-col text-ink', className)}>
       <header className="flex shrink-0 items-center gap-3">
         {onClose ? (
-          <button type="button" onClick={onClose} aria-label="Close" className={iconButton}>
-            <X size={18} weight="bold" aria-hidden="true" />
-          </button>
+          <Tip text="Close and go back. A session you have not finished is not saved." align="start" side="bottom">
+            <button type="button" onClick={onClose} aria-label="Close" className={iconButton}>
+              <X size={18} weight="bold" aria-hidden="true" />
+            </button>
+          </Tip>
         ) : null}
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[18px] font-bold leading-6 tracking-[-0.02em]">{title}</h1>
@@ -603,12 +705,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
                     {engine?.paused ? 'Paused' : recordingNow ? 'Recording estimates' : 'Standing by'}
                   </span>
                 ) : null}
-                {/* On a narrow screen the drawing of what to do sits on the picture; on a wide one it has its own place beside it. */}
-                {setup && !engine?.paused ? (
-                  <div className="w-[96px] rounded-[18px] bg-white/95 p-1 shadow-soft short:hidden @3xl:hidden" aria-hidden="true">
-                    <MovementGuide setup={setup} hand={hand} camera={cameraSetup} stage={guideStage} caption={false} />
-                  </div>
-                ) : null}
+                {/* The drawing of what to do is never laid over the picture: it has its own place, below it on a phone and beside it on a wide screen. */}
                 {recording ? (
                   <span className="hidden max-w-[240px] rounded-[12px] bg-white/95 px-3 py-1.5 text-right text-[11.5px] font-medium leading-4 text-ink-soft shadow-soft @3xl:block">
                     Synthetic landmarks from the hand model. Not a person, and not a measurement.
@@ -655,7 +752,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
               <div className="mx-auto flex min-h-full max-w-[720px] flex-col justify-center gap-5 @2xl:flex-row @2xl:items-center @2xl:gap-8">
                 {setup ? (
                   <div className="mx-auto w-full max-w-[180px] shrink-0 @2xl:max-w-[250px]">
-                    <MovementGuide setup={setup} hand={hand} camera={cameraSetup} />
+                    <MovementGuide setup={guideSetup ?? setup} hand={hand} camera={cameraSetup} />
                   </div>
                 ) : null}
                 <div className="min-w-0 flex-1">
@@ -786,8 +883,8 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
           {setup ? (
             <>
               <div className={card}>
-                <div className="mb-3 hidden items-center gap-3 short:!hidden @3xl:flex">
-                  <MovementGuide setup={setup} hand={hand} camera={cameraSetup} stage={guideStage} caption={false} className="w-[124px] shrink-0" />
+                <div className="mb-3 flex items-center gap-3 short:mb-1.5">
+                  <MovementGuide setup={guideSetup ?? setup} hand={hand} camera={cameraSetup} stage={guideStage} caption={false} className="w-[68px] shrink-0 short:hidden @3xl:w-[124px]" />
                   <div className="min-w-0">
                     <p className="text-[12.5px] font-bold leading-4 text-teal-600">What to do now</p>
                     <p className="mt-0.5 text-[16px] font-bold leading-[21px] tracking-[-0.01em] text-ink">{setup.definition.cues[CUE_FOR[guideStage]]}</p>
@@ -796,6 +893,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
                 <PhaseSteps phase={engine?.phase ?? 'searching'} />
               </div>
               <div className={card}>
+              <FingerPicking marked={marked} onChange={setMarked} />
               {opposition ? (
                 <div className="py-1 text-center">
                   <p className="text-[12.5px] font-semibold leading-4 text-ink-soft">{METRIC_WORDS.opposition.label}</p>
@@ -804,13 +902,9 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
                 </div>
               ) : (
                 <div>
-                  <p className="mb-1 flex items-baseline justify-between text-[12.5px] leading-4 text-ink-soft">
-                    <span className="font-bold text-ink">{FINGER_NAME[shownDigit]} finger</span>
-                    <span>estimated flexion</span>
-                  </p>
-                  <JointDials joints={snapshot.joints} digit={shownDigit} list={setup.definition.joints} plain={plain} />
-                  {setup.definition.digits === 'fingers' && seenDigit && seenDigit !== setup.focus ? (
-                    <p className="mt-1.5 text-[12px] leading-4 text-ink-soft short:hidden">Side-on, only the finger nearest the camera can be read.</p>
+                  <MarkedReadout joints={snapshot.joints} marked={marked} list={setup.definition.joints} plain={plain} />
+                  {setup.definition.digits === 'fingers' && seenDigit && !marked.includes(seenDigit) ? (
+                    <p className="mt-1.5 text-[12px] leading-4 text-ink-soft short:hidden">Side-on, only the {FINGER_NAME[seenDigit].toLowerCase()} finger, nearest the camera, can be read well.</p>
                   ) : null}
                 </div>
               )}
@@ -840,21 +934,8 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
             </>
           ) : (
             <div className={card}>
-              <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Finger to read out">
-                {FINGERS.filter((finger) => finger !== 'thumb').map((finger) => (
-                  <button
-                    key={finger}
-                    type="button"
-                    role="radio"
-                    aria-checked={freeDigit === finger}
-                    onClick={() => setFreeDigit(finger)}
-                    className={cx('min-h-10 rounded-full px-3.5 text-[13px] font-bold', freeDigit === finger ? 'bg-ink text-white shadow-button' : 'bg-ink/[0.06] text-ink-soft hover:bg-ink/10')}
-                  >
-                    {FINGER_NAME[finger]}
-                  </button>
-                ))}
-              </div>
-              <JointDials joints={snapshot.joints} digit={shownDigit} list={['mcp', 'pip', 'dip']} plain={plain} />
+              <FingerPicking marked={marked} onChange={setMarked} />
+              <MarkedReadout joints={snapshot.joints} marked={marked} list={['mcp', 'pip', 'dip']} plain={plain} />
               <p className="mt-3 border-t border-line-soft pt-3 text-[13px] leading-5 text-ink-soft">
                 Live estimates of flexion, zero being straight. A solid arc is a joint seen across the picture; a dotted arc is depth-inferred. Nothing is being recorded on this screen.
               </p>
@@ -863,30 +944,18 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
 
           {allowDebug && debug && run ? <DebugPanel snapshot={snapshot} run={run} /> : null}
 
-          <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-            {setup ? (
-              <>
-                <Button variant="outline" size="md" className="min-w-[100px] flex-1" disabled={!live || engine?.phase === 'complete'} onClick={() => (engine?.paused ? run?.resume() : run?.pause())}>
-                  {engine?.paused ? <Play size={16} weight="fill" aria-hidden="true" /> : <Pause size={16} weight="fill" aria-hidden="true" />}
-                  {engine?.paused ? 'Resume' : 'Pause'}
-                </Button>
-                <Button variant="outline" size="md" className="min-w-[100px] flex-1" disabled={!live} onClick={() => run?.restart()}>
-                  <ArrowCounterClockwise size={16} weight="bold" aria-hidden="true" />
-                  Restart
-                </Button>
-                <Button variant="primary" size="md" className="min-w-[100px] flex-1" disabled={!live} onClick={() => run?.finish()}>
-                  <Check size={16} weight="bold" aria-hidden="true" />
-                  Finish
-                </Button>
-              </>
-            ) : null}
-            <div className="flex w-full items-center justify-between gap-2">
+          <div className="mt-auto pt-1">
+            {/* One row: the small controls as icons, then the two that matter most. */}
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {setup ? (
-                  <button type="button" onClick={() => openHelp(snapshot.help ?? fallbackHelp)} disabled={!live} aria-label="Help with this assessment" className={cx(iconButton, 'disabled:opacity-40')}>
-                    <Lifebuoy size={19} aria-hidden="true" />
-                  </button>
+                  <Tip text="Help: pauses the session and shows how to do this step." align="start">
+                    <button type="button" onClick={() => openHelp(snapshot.help ?? fallbackHelp)} disabled={!live} aria-label="Help with this assessment" className={cx(iconButton, 'disabled:opacity-40')}>
+                      <Lifebuoy size={19} aria-hidden="true" />
+                    </button>
+                  </Tip>
                 ) : null}
+                <Tip text={sound ? 'Sounds are on: a soft tone for each repetition. Tap to mute.' : 'Sounds are off. Tap to hear a soft tone for each repetition.'} align="start">
                 <button
                   type="button"
                   onClick={() => {
@@ -901,19 +970,48 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
                 >
                   {sound ? <SpeakerHigh size={19} aria-hidden="true" /> : <SpeakerSlash size={19} aria-hidden="true" />}
                 </button>
+                </Tip>
                 {!recording && cameras > 1 && live ? (
-                  <button type="button" onClick={() => void run?.flip()} aria-label="Switch between the front and rear cameras" className={iconButton}>
-                    <CameraRotate size={20} aria-hidden="true" />
-                  </button>
+                  <Tip text="Switch between the front and rear cameras.">
+                    <button type="button" onClick={() => void run?.flip()} aria-label="Switch between the front and rear cameras" className={iconButton}>
+                      <CameraRotate size={20} aria-hidden="true" />
+                    </button>
+                  </Tip>
+                ) : null}
+                {setup ? (
+                  <Tip text="Restart: clears the repetitions so far and starts again. The camera stays on.">
+                    <button type="button" onClick={() => run?.restart()} disabled={!live} aria-label="Restart" className={cx(iconButton, 'disabled:opacity-40')}>
+                      <ArrowCounterClockwise size={19} aria-hidden="true" />
+                    </button>
+                  </Tip>
                 ) : null}
                 {allowDebug ? (
-                  <button type="button" onClick={() => setDebug((value) => !value)} aria-label="Developer view" aria-pressed={debug} className={cx(iconButton, debug && '!border-ink !bg-ink !text-white')}>
-                    <Bug size={19} aria-hidden="true" />
-                  </button>
+                  <Tip text={debug ? 'Hide the developer view.' : 'Developer view: tracking quality, frame rate and the raw angles.'} align={setup ? 'end' : 'start'}>
+                    <button type="button" onClick={() => setDebug((value) => !value)} aria-label="Developer view" aria-pressed={debug} className={cx(iconButton, debug && '!border-ink !bg-ink !text-white')}>
+                      <Bug size={19} aria-hidden="true" />
+                    </button>
+                  </Tip>
                 ) : null}
               </div>
-              <p className="text-right text-[11.5px] leading-4 text-ink-soft short:hidden">{recording ? 'Synthetic landmarks. No camera in use.' : 'Video stays on this device. Nothing is recorded.'}</p>
+              {setup ? (
+                // Beside the picture on a wide screen there is less width, so the two buttons take a row of their own there.
+                <div className="ml-auto flex items-center gap-2 @3xl:order-first @3xl:w-full @3xl:[&>*]:flex-1">
+                  <Tip text={engine?.paused ? 'Carry on counting from where you stopped.' : 'Pause: stops counting while you rest. Nothing is lost.'}>
+                    <Button variant="outline" size="md" className="!px-3.5 w-full" disabled={!live || engine?.phase === 'complete'} onClick={() => (engine?.paused ? run?.resume() : run?.pause())}>
+                      {engine?.paused ? <Play size={16} weight="fill" aria-hidden="true" className="hidden @sm:block" /> : <Pause size={16} weight="fill" aria-hidden="true" className="hidden @sm:block" />}
+                      {engine?.paused ? 'Resume' : 'Pause'}
+                    </Button>
+                  </Tip>
+                  <Tip text="Finish now and save the repetitions recorded so far." align="end">
+                    <Button variant="primary" size="md" className="!px-4 w-full" disabled={!live} onClick={() => run?.finish()}>
+                      <Check size={16} weight="bold" aria-hidden="true" />
+                      Finish
+                    </Button>
+                  </Tip>
+                </div>
+              ) : null}
             </div>
+            <p className="mt-2 text-center text-[11.5px] leading-4 text-ink-soft short:hidden">{recording ? 'Synthetic landmarks. No camera in use.' : 'Video stays on this device. Nothing is recorded.'}</p>
           </div>
         </aside>
       </div>
@@ -921,7 +1019,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
       {helpOpen && setup ? (
         <HelpSheet
           content={helpContent(helpOpen, setup, cameraSetup, shortfalls)}
-          setup={setup}
+          setup={guideSetup ?? setup}
           hand={hand}
           camera={cameraSetup}
           onCarryOn={closeHelp}

@@ -90,7 +90,7 @@ describe('home', () => {
     const rows = within(list).getAllByRole('listitem');
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) expect(names.some((name) => row.textContent?.includes(name))).toBe(true);
-    const order = { 'Same-day review': 0, 'Review soon': 1, 'No current review trigger': 2 } as const;
+    const order = { 'Urgent review': 0, 'Review soon': 1, 'Routine follow-up': 2 } as const;
     const levels = rows.map((row) => Object.entries(order).find(([label]) => row.textContent?.includes(label))![1]);
     expect([...levels].sort()).toEqual(levels);
   });

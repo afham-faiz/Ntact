@@ -116,6 +116,8 @@ export interface RunResult {
   tracking: TrackingInfo;
   detectedHand: Hand | null;
   replay: boolean;
+  /** The fingers picked on the screen while the session ran, drawn in gold. Null when nobody picked. */
+  marked?: Finger[] | null;
 }
 
 type Listener = () => void;
@@ -383,8 +385,9 @@ export class LiveRun {
         fit: !replay || width / height < (this.options.recording?.aspect ?? 4 / 3) ? 'cover' : 'contain',
         mirrored: !replay && this.camera.mirrored,
       },
-      digits: setup ? (opposition ? ['thumb', setup.focus] : setup.digits) : FINGERS,
-      focus: setup ? setup.focus : this.focusDigit,
+      // Gold goes to the fingers picked on the screen; the rest of the hand is drawn white.
+      digits: this.marked ?? (setup ? (opposition ? ['thumb', setup.focus] : setup.digits) : FINGERS),
+      focus: setup ? setup.focus : (this.marked?.[0] ?? this.focusDigit),
       joints: setup ? (opposition ? [] : setup.definition.joints) : ['mcp', 'pip', 'dip'],
       labels: this.labels,
       debug: this.debug,
@@ -396,6 +399,9 @@ export class LiveRun {
 
   /** In free tracking: which digit carries the angle labels. */
   focusDigit: Finger = 'index';
+
+  /** The fingers picked on the screen. Drawn gold on the picture, and kept with the session. Null leaves the assessment's own choice. */
+  marked: Finger[] | null = null;
 
   pause(): void {
     this.engine?.pause();
@@ -472,6 +478,7 @@ export class LiveRun {
       },
       detectedHand: this.detectedHand,
       replay,
+      marked: this.marked ? [...this.marked] : null,
     };
     this.release();
     this.publish({ status: 'finished' });

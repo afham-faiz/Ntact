@@ -13,6 +13,7 @@ import type { AssessmentSession, JointSummary } from '../../assessment/types';
 import { cx } from '../../components/ui';
 import { formatDay, formatTime, dateKeyOf } from '../../domain/dates';
 import type { Finger } from '../../domain/types';
+import { injuredShort } from '../../domain/fingers';
 import { DIGIT_JOINTS, type Grade, type JointId } from '../../tracking/geometry';
 import {
   ESTIMATE_NOTE,
@@ -87,7 +88,7 @@ function digitsIn(session: AssessmentSession): Finger[] {
   return order.filter((finger) => session.summary.joints[finger] !== undefined);
 }
 
-function JointTable({ session, digit, tone, plain }: { session: AssessmentSession; digit: Finger; tone: Tone; plain: boolean }) {
+function JointTable({ session, digit, tone, plain, injured }: { session: AssessmentSession; digit: Finger; tone: Tone; plain: boolean; injured: boolean }) {
   const dark = tone === 'dark';
   const soft = dark ? 'text-mist' : 'text-ink-soft';
   const strong = dark ? 'text-white' : 'text-ink';
@@ -98,7 +99,14 @@ function JointTable({ session, digit, tone, plain }: { session: AssessmentSessio
     <table className="nums w-full text-[13.5px] leading-5">
       <thead>
         <tr className={cx('text-left text-[12px]', soft)}>
-          <th className="py-1.5 pr-2 font-semibold">{FINGER_NAME[digit]}{digit === 'thumb' ? '' : ' finger'}</th>
+          <th className="py-1.5 pr-2 font-semibold">
+            <span className="inline-flex items-center gap-1.5">
+              {injured ? <span className="size-2 rounded-full bg-mint" aria-hidden="true" /> : null}
+              {FINGER_NAME[digit]}
+              {digit === 'thumb' ? '' : ' finger'}
+              {injured ? <span className={cx('font-normal', dark ? 'text-[#F3CF6E]' : 'text-[#8A6410]')}>{plain ? ', injured' : ', marked injured'}</span> : null}
+            </span>
+          </th>
           <th className="py-1.5 pr-2 text-right font-semibold">{plain ? 'Bent' : 'Held'}</th>
           <th className="py-1.5 pr-2 text-right font-semibold">{plain ? 'Straight' : 'Start'}</th>
           <th className="py-1.5 pr-2 text-right font-semibold">Arc</th>
@@ -156,7 +164,15 @@ export function SessionReport({
   const otherRejected = summary.rejectedReps - notReached.length;
   const furthest = notReached.reduce<number | null>((best, rep) => (rep.primary !== null && (best === null || rep.primary > best) ? rep.primary : best), null);
   const digits = digitsIn(session);
-  const shown = plain ? digits.filter((digit) => digit === session.focus || digits.length === 1 || !digits.includes(session.focus)).slice(0, 1) : digits;
+  // Absent on older sessions, where the read-out's finger was the injured one.
+  const injured = session.injured ?? [session.focus];
+  const injuredSeen = digits.filter((digit) => injured.includes(digit));
+  // A patient sees their injured fingers (or, with none marked or none seen, the one the read-out centred on); a clinician sees them all, injured first.
+  const shown = plain
+    ? injuredSeen.length > 0
+      ? injuredSeen
+      : digits.filter((digit) => digit === session.focus || digits.length === 1 || !digits.includes(session.focus)).slice(0, 1)
+    : [...injuredSeen, ...digits.filter((digit) => !injured.includes(digit))];
   const concerns = qualityConcerns(session);
   const compare = previous ? comparability(session, previous) : null;
   const reasons = (Object.entries(session.quality.reasons) as [keyof typeof REASON_WORD, number][])
@@ -221,9 +237,15 @@ export function SessionReport({
                   : `Not compared with the previous session: ${compare.differences.join(', ')}.`}
               </p>
             ) : null}
+            {!plain ? (
+              <p className={cx('mt-2 text-[12.5px] leading-5', soft)}>
+                Marked injured for this session: {injuredShort(injured).toLowerCase()}.{' '}
+                {injured.length === 0 ? 'Every finger seen is listed in the same way.' : 'Those fingers are listed first, with a gold dot.'}
+              </p>
+            ) : null}
             <div className={cx('mt-2.5 space-y-3 border-t pt-2', rule)}>
               {shown.map((digit) => (
-                <JointTable key={digit} session={session} digit={digit} tone={tone} plain={plain} />
+                <JointTable key={digit} session={session} digit={digit} tone={tone} plain={plain} injured={injured.includes(digit)} />
               ))}
               {plain && digits.length > shown.length ? (
                 <p className={cx('text-[12.5px] leading-5', soft)}>The other fingers seen were recorded too. Your therapist can see them.</p>

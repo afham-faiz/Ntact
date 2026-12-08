@@ -37,7 +37,9 @@ Route: **`/present`** (from the demo controls page: "Open the demonstration"). F
 
 Press `2`. Hold your hand up, palm to the camera.
 
-> "These are live landmarks. The numbers are the estimates for the index finger; I can switch finger here."
+> "These are live landmarks. The numbers are the estimates for the index finger. These buttons pick any number of fingers, or none: the ones picked turn gold on the hand and get a row of angles each, and the rest stay white."
+
+Tap **Middle** and **Ring** to show several at once. Hovering any button with the mouse says what it does. The same buttons sit on every assessment and exercise screen, starting from the fingers marked injured, and a finished assessment keeps the fingers that were picked.
 
 Slowly make a fist and open it. Then turn the hand side-on, thumb towards the camera.
 
@@ -49,7 +51,7 @@ Optional, if asked how it works: click the bug icon.
 
 ### 3. Movement assessment (about 90 seconds)
 
-Press `3`. Leave **Composite fist** selected, set the **Hand** switch to the hand you will hold up, press **Begin the assessment**, then **Start camera**.
+Press `3`. Leave **Full fist** selected, set the **Hand** switch to the hand you will hold up, press **Begin the assessment**, then **Start camera**.
 
 > "This is a structured assessment, not gesture recognition. It is a state machine. It waits for a start position…"
 

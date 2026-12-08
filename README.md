@@ -92,7 +92,7 @@ On `/demo`, press **Load judge-demo preset** (resets the data; the next test rep
 3. **Recovery curve** (`/patient/progress`): the new point is there; gaps and not-felt days are shown honestly.
 4. **Guided exercise** (`/patient/exercise`): start with the camera and open and close your hand ten times.
 5. **Check-in** (`/patient/check-in`): answer "Yes" to new skin issues.
-6. **Clinician** (`/clinician`): Maya now appears under "Same-day review", routed to the same-day clinic. Open her record, read the exact condition, see her movement trend, record a review.
+6. **Clinician** (`/clinician`): Maya now appears under "Urgent review", routed to the urgent clinic. Open her record, read the exact condition, see her movement trend, record a review.
 
 Use one browser for the whole demo (separate tabs or windows are fine).
 
@@ -102,7 +102,7 @@ A structured, camera-based assessment of finger-joint movement. It is the softwa
 
 - **Tracking:** MediaPipe Hand Landmarker in the browser, 21 landmarks per hand, either hand, front or rear camera. Landmarks are stabilised (jump rejection, gap bridging, One Euro filter) before anything is computed from them.
 - **Estimates:** flexion at the MCP, PIP and DIP joints of each finger and the thumb's two joints, from landmark geometry. Every estimate carries how the joint was seen: **in view** (it bent across the picture), **depth-inferred** (it bent along the line of sight, so the angle rests on the model's depth estimate) or **not seen** (hidden: no value is given).
-- **Assessments:** composite fist, hook fist and tabletop (core), thumb opposition and single-finger flexion (exploratory). Each is a definition (start position, target position, views accepted, clinician-set detection thresholds) run by one explicit state machine: start → target → hold → return. The target is judged as a change from where that hand started. Deterministic geometry throughout; no model decides whether a movement was done.
+- **Assessments:** full fist (composite fist), hook fist and tabletop (core; the tendon-gliding positions), thumb opposition and single-finger flexion (exploratory). Each is a definition (start position, target position, views accepted, clinician-set detection thresholds) run by one explicit state machine: start → target → hold → return. The target is judged as a change from where that hand started. Deterministic geometry throughout; no model decides whether a movement was done.
 - **Shown, not just described:** every movement is an animated drawing, before the camera starts and beside the picture during the session.
 - **When someone is struggling:** a movement that falls short is recorded as "did not reach the set position" with how far it went, and the app offers calm help. It never pushes anyone to reach a position.
 - **Quality:** a frame is used only if the hand is framed, steady, in a view the assessment accepts, with the needed joints visible. A repetition that reaches the target but fails a requirement is stored as **rejected** and never averaged in.
@@ -145,11 +145,11 @@ All from plain, readable rules (`src/domain/triage.ts`). There is no score and n
 
 | Level | Meaning | Rules |
 | --- | --- | --- |
-| Red | Same-day review | New skin issue; pain 8/10 or higher, or 3+ points above the week's median |
+| Red | Urgent review | New skin issue; pain 8/10 or higher, or 3+ points above the week's median |
 | Amber | Review soon | Sensation flat for four weeks; level rising; recent test not felt; missed tests; missed exercise days; finger movement falling |
-| Green | No current review trigger | A clinician may move the patient to patient-initiated follow-up |
+| Green | Routine follow-up | A clinician may move the patient to patient-initiated follow-up |
 
-- **Routing:** each flag names who it is for. Sensation results go to the surgical team, movement and adherence to hand therapy, skin and pain to the same-day clinic.
+- **Routing:** each flag names who it is for. Sensation results go to the surgical team, movement and adherence to hand therapy, skin and pain to the urgent clinic.
 - **Clinician control:** only a clinician unlocks an exercise, and only a clinician moves a patient to (or back from) patient-initiated follow-up. Both are on the patient record.
 - **Patient wording:** patients see encouraging summaries only. Flags, levels and routing are never shown in the patient app.
 - **No alert is sent anywhere.** A red flag appears in the clinician portal of the same browser. There is no messaging, paging or backend.

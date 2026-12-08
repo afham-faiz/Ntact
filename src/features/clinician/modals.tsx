@@ -5,7 +5,9 @@ import { Button, Segmented, cx } from '../../components/ui';
 import { demoStore, todayKey } from '../../demo/store';
 import { ESTIMATE_LABEL, SEGMENT_LABEL } from '../../domain/recoveryEstimate';
 import { LEVEL_LABEL, RULE_LABEL } from '../../domain/triage';
-import type { FingerSegment, Patient, TriageFlag } from '../../domain/types';
+import type { Finger, FingerSegment, Patient, TriageFlag } from '../../domain/types';
+import { FingerPicker } from '../../components/FingerPicker';
+import { injuredFingersOf } from '../../domain/fingers';
 
 export const LOCAL_ONLY = 'Saved in this browser only. Nothing is sent to a clinician, to the patient or to a server.';
 
@@ -205,10 +207,12 @@ export function ClinicalSetupModal({ open, onClose, patient }: { open: boolean; 
   const [segment, setSegment] = useState<FingerSegment>('middle');
   const [distance, setDistance] = useState('');
   const [repairDate, setRepairDate] = useState(patient.repairDate);
+  const [injured, setInjured] = useState<Finger[]>(() => injuredFingersOf(patient));
   const today = todayKey();
 
   useEffect(() => {
     if (!open) return;
+    setInjured(injuredFingersOf(patient));
     const { clinical } = patient;
     setBasis(clinical.repairToTipMm !== null ? 'distance' : clinical.segment ? 'segment' : 'unset');
     setSegment(clinical.segment ?? 'middle');
@@ -225,7 +229,7 @@ export function ClinicalSetupModal({ open, onClose, patient }: { open: boolean; 
       open={open}
       onClose={onClose}
       title="Clinical setup"
-      description={`For ${patient.name}. Used only for the clinician-facing return window. ${ESTIMATE_LABEL}.`}
+      description={`For ${patient.name}. The injured fingers are marked in movement results; the location and date are used only for the clinician-facing return window. ${ESTIMATE_LABEL}.`}
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={onClose}>
@@ -244,6 +248,7 @@ export function ClinicalSetupModal({ open, onClose, patient }: { open: boolean; 
                 },
                 repairDate,
               );
+              demoStore.updateProfile(patient.id, { injuredFingers: injured });
               toast.show('Clinical setup saved locally.');
               onClose();
             }}
@@ -253,6 +258,14 @@ export function ClinicalSetupModal({ open, onClose, patient }: { open: boolean; 
         </>
       }
     >
+      <fieldset className="mb-5">
+        <legend className="text-[13.5px] font-semibold leading-5 text-ink">Injured fingers</legend>
+        <p className="mt-0.5 text-[12.5px] leading-5 text-ink-soft">
+          Any number, all five, or none. Movement results mark these fingers and list them first. The sleeve stays on one finger.
+        </p>
+        <FingerPicker value={injured} onChange={setInjured} label="Injured fingers" size="sm" className="mt-2.5" />
+      </fieldset>
+
       <fieldset>
         <legend className="text-[13.5px] font-semibold leading-5 text-ink">Injury location</legend>
         <p className="mt-0.5 text-[12.5px] leading-5 text-ink-soft">Enter the finger segment, or the measured distance if you have it.</p>

@@ -5,6 +5,7 @@ import { ToastProvider } from './components/Toast';
 import { ClinicianHelpPage } from './features/clinician/ClinicianHelpPage';
 import { ClinicianShell } from './features/clinician/ClinicianShell';
 import { PatientRecordPage } from './features/clinician/PatientRecordPage';
+import { ReportsPage } from './features/clinician/ReportsPage';
 import { ReviewsPage } from './features/clinician/ReviewsPage';
 import { RulesPage } from './features/clinician/RulesPage';
 import { DevPage } from './features/dev/DevPage';
@@ -101,6 +102,7 @@ export function App() {
             <Route index element={<WorklistPage />} />
             <Route path="patients/:id" element={<PatientRecordPage />} />
             <Route path="reviews" element={<ReviewsPage />} />
+            <Route path="reports" element={<ReportsPage />} />
             <Route path="rules" element={<RulesPage />} />
             <Route path="help" element={<ClinicianHelpPage />} />
           </Route>

@@ -33,7 +33,7 @@ A reasoned starting position, not a tested one.
 
 | Assessment | Hand-held, on your own | Propped phone or a helper |
 | --- | --- | --- |
-| Composite fist (palm-on) | Supported: hand palm-up on a table, phone above | Supported |
+| Full fist (palm-on) | Supported: hand palm-up on a table, phone above | Supported |
 | Thumb opposition (palm-on) | Supported, same position | Supported |
 | Hook fist, tabletop (side-on) | Can be tried: hand on its little-finger edge, phone above the thumb side. The setup screen warns that the reading is sensitive to the camera moving | Recommended |
 | Single finger flexion | As for side-on | Recommended |
@@ -59,7 +59,7 @@ Run on one iPhone (Safari) and one Android phone (Chrome). Note the model and OS
 
 **Setup**
 
-- [ ] `/patient/movement` → Composite fist → Set up the camera. The setup card fits the screen
+- [ ] `/patient/movement` → Full fist → Set up the camera. The setup card fits the screen
 - [ ] Each of the four setup choices changes the instructions; the two phone-pointing ones select "Rear"
 - [ ] Start camera: one permission prompt, then a picture within a few seconds
 - [ ] iPhone: the picture plays inline, not full-screen

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CaretRight, Check, X } from '@phosphor-icons/react';
 import { useActivePatient, useDemoState, useToday } from '../../app/hooks';
+import { FingerToggles } from '../../components/FingerPicker';
+import { Tip } from '../../components/Tip';
 import { Button, ButtonLink, Card, Explainer, Spinner, cx } from '../../components/ui';
 import { demoStore } from '../../demo/store';
 import { dateKeyOf, fromDateKey, lastDays, relativeDay } from '../../domain/dates';
@@ -32,14 +34,9 @@ import { DemoHandSource } from '../../exercise/demoHand';
 import { drawHand } from '../../exercise/drawHand';
 import { physioScript, startPorcelainDemo, type PorcelainDemo } from '../../exercise/porcelainDemo';
 import { Screen, SectionHeading, TopBar } from './PatientShell';
-
-const FINGER_LABEL: Record<Finger, string> = {
-  thumb: 'Thumb',
-  index: 'Index',
-  middle: 'Middle',
-  ring: 'Ring',
-  little: 'Little',
-};
+import { Hand3D, type PoseStep } from '../../components/hand3d';
+import { HandStage } from '../../components/hand3d/HandPicture';
+import { injuredFingersOf } from '../../domain/fingers';
 
 const fingerWords = (finger: Finger) => (finger === 'thumb' ? 'thumb' : `${finger} finger`);
 
@@ -62,13 +59,13 @@ function RangeTrend({ sessions }: { sessions: ExerciseSession[] }) {
     <svg viewBox={`0 0 ${width} ${height}`} className="mt-3 block h-16 w-full" role="img" aria-label="Movement over your recent sessions">
       <defs>
         <linearGradient id="range-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#3D63A6" stopOpacity="0.22" />
-          <stop offset="1" stopColor="#3D63A6" stopOpacity="0" />
+          <stop offset="0" stopColor="#ECB424" stopOpacity="0.28" />
+          <stop offset="1" stopColor="#ECB424" stopOpacity="0" />
         </linearGradient>
       </defs>
       <path d={area} fill="url(#range-fill)" />
-      <path d={path} fill="none" stroke="#2E4A7D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={x(numbers.length - 1)} cy={y(numbers[numbers.length - 1])} r="4" fill="#2E4A7D" stroke="#ffffff" strokeWidth="2" />
+      <path d={path} fill="none" stroke="#14213D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={x(numbers.length - 1)} cy={y(numbers[numbers.length - 1])} r="4" fill="#14213D" stroke="#ffffff" strokeWidth="2" />
     </svg>
   );
 }
@@ -251,6 +248,22 @@ export function ExerciseHome() {
 
 // ---------- Get ready ----------
 
+/** The movement each exercise is shown with, on the porcelain hand. Illustrations, not targets. */
+const EXERCISE_MOVES: Record<ExerciseId, PoseStep[]> = {
+  'open-close': [
+    { pose: 'open', hold: 0.9 },
+    { pose: 'fist', hold: 1.1 },
+  ],
+  'finger-slides': [
+    { pose: 'open', hold: 0.9 },
+    { pose: 'hook', hold: 1.1 },
+  ],
+  'putty-squeeze': [
+    { pose: 'open', hold: 0.9 },
+    { pose: 'straight-fist', hold: 1.1 },
+  ],
+};
+
 /** One exercise: what to do, then start. Kept short so the next tap is the camera. */
 export function ExerciseReadyScreen() {
   const { exerciseId } = useParams();
@@ -261,6 +274,7 @@ export function ExerciseReadyScreen() {
   if (!isExerciseId(exerciseId)) return <Navigate to="/patient/exercise" replace />;
   const exercise = EXERCISES[exerciseId];
   if (!unlockedExercises(state.exercisePlans, patient.id).includes(exerciseId)) return <Navigate to="/patient/exercise" replace />;
+  const injured = injuredFingersOf(patient);
 
   return (
     <Screen
@@ -273,13 +287,28 @@ export function ExerciseReadyScreen() {
         ) : undefined
       }
     >
-      <p className="-mt-1 text-[15.5px] leading-6 text-ink-soft">{exercise.targetReps} repetitions. About a minute.</p>
+      <p className="-mt-1 text-[13px] font-semibold leading-5 text-ink-faint">{exercise.alsoCalled}</p>
 
-      <Card className="mt-4 p-5">
+      <HandStage tone="dark" className="mt-3 h-[236px] rounded-[26px] shadow-raised">
+        <Hand3D
+          sequence={EXERCISE_MOVES[exerciseId]}
+          side={patient.hand === 'right' ? 'left' : 'right'}
+          highlight={injured}
+          label={`${exercise.title}, shown on a model hand as a mirror would show you`}
+          className="absolute inset-0"
+        />
+        <div className="absolute inset-x-3 bottom-3 flex flex-wrap gap-1.5">
+          <span className="rounded-full bg-white/95 px-3 py-1 text-[12.5px] font-bold leading-5 text-ink shadow-soft">{exercise.targetReps} repetitions</span>
+          <span className="rounded-full bg-white/95 px-3 py-1 text-[12.5px] font-bold leading-5 text-ink shadow-soft">About a minute</span>
+        </div>
+        <span className="absolute right-3 top-3 rounded-full bg-white/15 px-2.5 py-0.5 text-[11.5px] font-semibold leading-5 text-white/80">Illustration</span>
+      </HandStage>
+
+      <Card className="mt-3 p-5">
         <ol className="space-y-3.5">
           {exercise.steps.map((step, index) => (
             <li key={step} className="flex gap-3.5 text-[15.5px] leading-[23px] text-ink">
-              <span className="nums w-4 shrink-0 font-bold text-teal-600">{index + 1}</span>
+              <span className="nums grid size-6 shrink-0 place-items-center rounded-full bg-ink text-[12.5px] font-bold text-white">{index + 1}</span>
               <span>{step}</span>
             </li>
           ))}
@@ -287,14 +316,14 @@ export function ExerciseReadyScreen() {
       </Card>
 
       {!support.supported ? (
-        <p className="mt-4 rounded-[16px] bg-amber-50 px-4 py-3 text-[14.5px] leading-6 text-amber-700" role="status">
+        <p className="mt-3 rounded-[16px] bg-amber-50 px-4 py-3 text-[14.5px] leading-6 text-amber-700" role="status">
           {support.reason === 'insecure'
             ? 'The camera only works on the https:// address of Ntact, or on localhost.'
             : 'This browser can’t use the camera from a web page.'}
         </p>
       ) : (
-        <p className="mt-4 px-1 text-[14px] leading-6 text-ink-soft">
-          Your browser will ask to use the camera. The video stays on this device and is never recorded.
+        <p className="mt-3 px-1 text-[13.5px] leading-5 text-ink-soft">
+          Your camera counts for you, so there is nothing to tap once you start. The video stays on this device and is never recorded.
         </p>
       )}
 
@@ -343,39 +372,35 @@ function sameView(a: LiveView, b: LiveView): boolean {
   return FINGERS.every((finger) => Math.abs(a.fingers[finger] - b.fingers[finger]) <= 0.02);
 }
 
-/** How far into the movement the hand is, as an arc. Fills on the way in, empties on the way out. */
-function AmountRing({ amount, reps, target }: { amount: number; reps: number; target: number }) {
+/** Repetitions so far, and under them a thin line: how far into the movement the hand is. Sits on the camera picture. */
+function RepCount({ amount, reps, target }: { amount: number; reps: number; target: number }) {
   return (
-    <div className="w-[104px] rounded-[14px] bg-navy-950/70 px-3 pb-2.5 pt-2 text-white backdrop-blur-md">
+    <div className="w-[112px] rounded-[14px] bg-white/95 px-3 pb-2.5 pt-2 text-ink shadow-soft">
       <p className="nums flex items-baseline gap-1.5 leading-none">
         <span className="display text-[24px]">{reps}</span>
-        <span className="text-[12px] font-semibold text-mist">of {target}</span>
+        <span className="text-[12px] font-semibold text-ink-soft">of {target}</span>
       </p>
-      <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/15" aria-hidden="true">
-        <div className="h-full rounded-full bg-white transition-[width] duration-150" style={{ width: `${Math.min(1, Math.max(0, amount)) * 100}%` }} />
+      <div className="mt-2 h-1 overflow-hidden rounded-full bg-ink/10" aria-hidden="true">
+        <div className="h-full rounded-full bg-ink transition-[width] duration-150" style={{ width: `${Math.min(1, Math.max(0, amount)) * 100}%` }} />
       </div>
     </div>
   );
 }
 
-function FingerBars({ fingers, injured }: { fingers: FingerValues; injured: Finger }) {
+/** One dot per repetition: filled once it is counted, the next one ringed. */
+function RepDots({ reps, target }: { reps: number; target: number }) {
   return (
-    <div className="grid grid-cols-5 gap-2" aria-hidden="true">
-      {FINGERS.map((finger) => {
-        const mine = finger === injured;
-        return (
-          <div key={finger} className="flex flex-col items-center gap-1.5">
-            <div className={cx('relative h-12 w-full overflow-hidden rounded-[9px]', mine ? 'bg-white/[0.1] ring-1 ring-white/35' : 'bg-white/[0.06]')}>
-              <div
-                className={cx('absolute inset-x-0 bottom-0 rounded-[9px]', mine ? 'bg-white' : 'bg-white/30')}
-                style={{ height: `${Math.round(Math.min(1, Math.max(0, fingers[finger])) * 100)}%` }}
-              />
-            </div>
-            <span className={cx('text-[11.5px] leading-4', mine ? 'font-bold text-white' : 'font-medium text-mist')}>{FINGER_LABEL[finger]}</span>
-          </div>
-        );
-      })}
-    </div>
+    <ol className="flex items-center gap-1.5" aria-label={`${reps} of ${target} repetitions`}>
+      {Array.from({ length: target }, (_, index) => (
+        <li
+          key={index}
+          className={cx(
+            'h-2 flex-1 rounded-full transition-colors duration-300',
+            index < reps ? 'bg-ink' : index === reps ? 'bg-ink/10 ring-1 ring-inset ring-ink/35' : 'bg-ink/10',
+          )}
+        />
+      ))}
+    </ol>
   );
 }
 
@@ -407,60 +432,63 @@ export function Summary({
 }) {
   const counted = result.reps > 0;
   return (
-    <main className="on-dark screen-in flex min-h-dvh flex-1 flex-col px-6 pb-[max(22px,env(safe-area-inset-bottom))] pt-[max(18px,env(safe-area-inset-top))] text-white frame:min-h-0 frame:pb-8 frame:pt-2">
-      <p className="text-center text-[14px] font-medium leading-5 text-mist">{exercise.title}</p>
+    <main className="screen-in flex min-h-dvh flex-1 flex-col px-5 pb-[max(22px,env(safe-area-inset-bottom))] pt-[max(18px,env(safe-area-inset-top))] text-ink frame:min-h-0 frame:pb-8 frame:pt-2">
+      <p className="text-center text-[14px] font-semibold leading-5 text-ink-soft">{exercise.title}</p>
 
-      <div className="mt-8 text-center">
-        <p className="display nums text-[68px] leading-none text-white">
+      <div className="glass mt-5 rounded-[28px] px-5 pb-6 pt-7 text-center">
+        <span className={cx('mx-auto grid size-14 place-items-center rounded-full', counted ? 'bg-mint text-ink' : 'bg-ink/[0.06] text-ink-soft')} aria-hidden="true">
+          <Check size={26} weight="bold" />
+        </span>
+        <p className="display nums mt-4 text-[56px] leading-none text-ink">
           {result.reps}
-          <span className="text-[26px] text-mist"> of {result.targetReps}</span>
+          <span className="text-[22px] text-ink-soft"> of {result.targetReps}</span>
         </p>
-        <h1 className="display mx-auto mt-4 max-w-[300px] text-[26px] leading-[1.18] text-white" role="status">
+        <h1 className="display mx-auto mt-3 max-w-[300px] text-[24px] leading-[1.2] text-ink" role="status">
           {result.completed ? 'Done. Well done.' : counted ? 'Good work today.' : 'Nothing was counted this time.'}
         </h1>
-        <p className="mx-auto mt-3 max-w-[310px] text-[15.5px] leading-6 text-mist">{patientSummaryLine(result, previous)}</p>
+        <p className="mx-auto mt-2 max-w-[310px] text-[15px] leading-6 text-ink-soft">{patientSummaryLine(result, previous)}</p>
+
+        {counted ? (
+          <dl className="mt-5 grid grid-cols-3 divide-x divide-line-soft border-t border-line-soft pt-4">
+            {[
+              { label: `${fingerWords(site.finger)} bend`, value: result.flexDeg !== null ? `≈${result.flexDeg}°` : '–' },
+              { label: 'Movement', value: result.rangeDeg !== null ? `≈${result.rangeDeg}°` : '–' },
+              { label: 'Time', value: formatDuration(result.durationMs) },
+            ].map((item) => (
+              <div key={item.label} className="flex flex-col-reverse px-1">
+                <dt className="mt-1 text-[12px] leading-4 text-ink-soft first-letter:uppercase">{item.label}</dt>
+                <dd className="display nums text-[21px] leading-7 text-ink">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
       </div>
 
-      {counted ? (
-        <dl className="mt-8 grid grid-cols-3 gap-2.5 text-center">
-          {[
-            { label: `${fingerWords(site.finger)} bend`, value: result.flexDeg !== null ? `≈${result.flexDeg}°` : '–' },
-            { label: 'Movement', value: result.rangeDeg !== null ? `≈${result.rangeDeg}°` : '–' },
-            { label: 'Time', value: formatDuration(result.durationMs) },
-          ].map((item) => (
-            <div key={item.label} className="glass-dark rounded-[18px] px-2 py-4">
-              <dd className="display nums text-[23px] leading-7 text-white">{item.value}</dd>
-              <dt className="mt-1 text-[12px] leading-4 text-mist first-letter:uppercase">{item.label}</dt>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-
       {counted && streak.current > 0 ? (
-        <div className="glass-dark mt-3 rounded-[18px] px-4 py-3" role="status">
+        <div className="glass mt-3 flex items-center gap-3.5 rounded-[20px] px-4 py-3" role="status">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#FFF6DC] text-[#8A6410]" aria-hidden="true">
+            <Check size={18} weight="bold" />
+          </span>
           <span className="min-w-0">
-            <span className="nums block text-[16.5px] font-bold leading-6 text-white">
+            <span className="nums block text-[15.5px] font-bold leading-5 text-ink">
               {streak.current} {streak.current === 1 ? 'day' : 'days'} in a row
             </span>
-            <span className="block text-[13.5px] leading-5 text-mist">{streakLine(streak)}</span>
+            <span className="block text-[13.5px] leading-5 text-ink-soft">{streakLine(streak)}</span>
           </span>
         </div>
       ) : null}
 
-      <p className="mt-5 text-center text-[13px] leading-5 text-mist">
+      <p className="mt-4 px-2 text-center text-[13px] leading-5 text-ink-soft">
         {demo
           ? 'This was the built-in demonstration, not your hand. It is saved as demonstration data.'
           : 'Angles are estimates from the camera. They show the trend, not a precise measurement.'}
       </p>
 
       <div className="mt-auto space-y-2.5 pt-8">
-        <Link
-          to={nextId ? `/patient/exercise/${nextId}` : '/patient/exercise'}
-          className="flex min-h-14 items-center justify-center rounded-[18px] bg-white px-5 text-[16.5px] font-bold text-ink active:opacity-90"
-        >
+        <ButtonLink to={nextId ? `/patient/exercise/${nextId}` : '/patient/exercise'} variant="primary" size="lg" block>
           {nextId ? 'Next exercise' : 'Done'}
-        </Link>
-        <Button variant="glass" size="md" block onClick={onAgain}>
+        </ButtonLink>
+        <Button variant="outline" size="md" block onClick={onAgain}>
           Go again
         </Button>
       </div>
@@ -484,6 +512,10 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
   // Who and which finger this session is for, fixed when it opens.
   const subject = useRef({ patientId: patient.id, site: { hand: patient.hand, finger: patient.finger } as TestSite });
   const injured = subject.current.site.finger;
+  // The fingers drawn in gold, starting with the ones marked injured. Read by the drawing loop each frame, so picking does not restart the session.
+  const [marked, setMarked] = useState<Finger[]>(() => injuredFingersOf(patient));
+  const markedRef = useRef(marked);
+  markedRef.current = marked;
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -571,7 +603,7 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
             fit: camera || porcelain ? 'cover' : 'contain',
             mirrored: camera !== null,
             solid: camera === null && porcelain === null,
-            injured,
+            marked: markedRef.current,
             active: state.ready && state.framing === 'ok',
             sinceRep: state.lastRepAt === null ? null : now - state.lastRepAt,
           });
@@ -672,27 +704,34 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
 
   const copy = failure ? CAMERA_COPY[failure] : null;
   const steady = view.cuePhase === 'find-hand' || view.cuePhase === 'framing' || view.cuePhase === 'get-ready';
+  const remaining = Math.max(0, exercise.targetReps - view.reps);
 
   return (
-    <main className="on-dark flex min-h-dvh flex-1 flex-col px-5 pb-[max(18px,env(safe-area-inset-bottom))] pt-[max(14px,env(safe-area-inset-top))] text-white frame:min-h-0 frame:pb-7 frame:pt-1">
-      <header className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => navigate('/patient/exercise')}
-          aria-label="Close the exercise"
-          className="glass-dark grid size-11 shrink-0 place-items-center rounded-full text-white hover:bg-white/[0.14]"
-        >
-          <X size={19} weight="bold" aria-hidden="true" />
-        </button>
-        <h1 className="min-w-0 flex-1 truncate text-[18px] font-bold leading-6 tracking-[-0.02em]">{exercise.title}</h1>
-        <span className={cx('rounded-full px-3 py-1 text-[12.5px] font-bold leading-5', demo ? 'border border-dashed border-mist/60 text-mist' : 'bg-white text-ink')}>
+    // Exactly the height of the screen, so the picture gets whatever the rest does not need.
+    <main className="flex h-dvh min-h-0 flex-1 flex-col px-[max(16px,env(safe-area-inset-left))] pb-[max(16px,env(safe-area-inset-bottom))] pr-[max(16px,env(safe-area-inset-right))] pt-[max(12px,env(safe-area-inset-top))] text-ink frame:h-auto frame:px-4 frame:pb-6 frame:pt-1">
+      <header className="flex shrink-0 items-center gap-3">
+        <Tip text="Close and go back to your exercises. Repetitions not finished are not saved." align="start" side="bottom">
+          <button
+            type="button"
+            onClick={() => navigate('/patient/exercise')}
+            aria-label="Close the exercise"
+            className="glass grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-white"
+          >
+            <X size={18} weight="bold" aria-hidden="true" />
+          </button>
+        </Tip>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[18px] font-bold leading-6 tracking-[-0.02em]">{exercise.title}</h1>
+          <p className="truncate text-[12.5px] leading-4 text-ink-soft">{exercise.targetReps} repetitions, at your own pace</p>
+        </div>
+        <span className={cx('shrink-0 rounded-full px-3 py-1 text-[12px] font-bold leading-5', demo ? 'border border-dashed border-ink/40 text-ink-soft' : 'bg-ink text-white')}>
           {demo ? 'Demonstration' : 'Camera'}
         </span>
       </header>
 
       <div
         ref={stageRef}
-        className={cx('relative mt-3 min-h-[280px] flex-1 overflow-hidden rounded-[28px] border border-navy-rule', demo ? 'stage-demo' : 'bg-navy-950')}
+        className={cx('relative mt-3 min-h-[240px] flex-1 overflow-hidden rounded-[26px]', status === 'error' ? 'glass' : cx('shadow-raised', demo ? 'stage-demo' : 'bg-navy-950'))}
       >
         <video
           ref={videoRef}
@@ -707,15 +746,15 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
 
         {status === 'live' ? (
           <>
-            <div className="absolute left-3.5 top-3.5">
-              <AmountRing amount={view.amount} reps={view.reps} target={exercise.targetReps} />
+            <div className="absolute left-3 top-3">
+              <RepCount amount={view.amount} reps={view.reps} target={exercise.targetReps} />
             </div>
-            <div className="absolute inset-x-3.5 bottom-3.5">
+            <div className="absolute inset-x-3 bottom-3 flex justify-center">
               <p
                 key={view.cue}
                 className={cx(
-                  'cue-in mx-auto w-fit max-w-full rounded-[18px] px-5 py-3 text-center text-[18px] font-bold leading-6 backdrop-blur-md',
-                  steady ? 'bg-navy-950/70 text-white' : 'bg-white/95 text-ink',
+                  'cue-in w-fit max-w-full rounded-[18px] px-5 py-3 text-center text-[17px] font-bold leading-6 shadow-raised',
+                  steady ? 'bg-navy-950/80 text-white' : 'bg-white text-ink',
                 )}
                 role="status"
                 aria-live="polite"
@@ -727,12 +766,12 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
         ) : null}
 
         {status === 'starting' ? (
-          <div className="absolute inset-0 grid place-items-center px-8 text-center">
+          <div className="absolute inset-0 grid place-items-center px-8 text-center text-white">
             <div>
               <Spinner className="mx-auto size-7 text-mint" />
               <p className="mt-4 text-[17px] font-bold leading-6">{demo ? 'Starting' : 'Starting the camera'}</p>
               {!demo ? (
-                <p className="mt-1.5 text-[14px] leading-5 text-mist">
+                <p className="mt-1.5 text-[14px] leading-5 text-white/70">
                   Your browser will ask to use the camera. Hand tracking takes a few seconds to load the first time.
                 </p>
               ) : null}
@@ -742,20 +781,14 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
 
         {status === 'error' && copy ? (
           <div className="absolute inset-0 grid place-items-center px-7 text-center" role="alert">
-            <div>
-              <p className="display text-[23px] leading-7">{copy.title}</p>
-              <p className="mt-2 text-[15px] leading-6 text-mist">{copy.body}</p>
+            <div className="max-w-[340px]">
+              <p className="display text-[23px] leading-7 text-ink">{copy.title}</p>
+              <p className="mt-2 text-[15px] leading-6 text-ink-soft">{copy.body}</p>
               <div className="mt-5 space-y-2">
-                <Button variant="glass" size="md" block onClick={again}>
+                <Button variant="primary" size="md" block onClick={again}>
                   Try again
                 </Button>
-                <ButtonLink
-                  to={`/patient/exercise/${exercise.id}/live?mode=demo`}
-                  variant="ghost"
-                  size="md"
-                  block
-                  className="!text-white hover:!bg-white/[0.06]"
-                >
+                <ButtonLink to={`/patient/exercise/${exercise.id}/live?mode=demo`} variant="outline" size="md" block>
                   Watch a demonstration instead
                 </ButtonLink>
               </div>
@@ -764,23 +797,48 @@ function LiveSession({ exercise }: { exercise: ExerciseDefinition }) {
         ) : null}
       </div>
 
-      <div className="mt-3.5">
-        <FingerBars fingers={view.fingers} injured={injured} />
+      {status !== 'error' ? (
+        <div className="glass mt-3 shrink-0 rounded-[22px] px-4 py-3.5 short:py-2.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-[15px] font-bold leading-5 text-ink">
+              {view.reps >= exercise.targetReps ? 'All done' : view.reps === 0 ? 'Let’s begin' : `${remaining} to go`}
+            </p>
+            <p className="nums text-[13px] leading-5 text-ink-soft">
+              {view.reps} of {exercise.targetReps}
+            </p>
+          </div>
+          <div className="mt-2.5">
+            <RepDots reps={view.reps} target={exercise.targetReps} />
+          </div>
+          <div className="mt-3 border-t border-line-soft pt-2.5 short:mt-2 short:pt-2">
+            <p className="mb-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-4 text-ink-soft">
+              <span className="font-bold text-ink">Fingers to watch</span>
+              <span className="truncate">gold on the hand</span>
+            </p>
+            <FingerToggles value={marked} onChange={setMarked} label="Fingers to watch" />
+          </div>
+          <p className="mt-2.5 text-[12.5px] leading-[18px] text-ink-soft short:hidden">
+            Only go as far as is comfortable. A smaller movement still counts.
+          </p>
+        </div>
+      ) : null}
+
+      <div className="mt-3 flex shrink-0 items-center gap-3">
+        <p className="min-w-0 flex-1 text-[12px] leading-4 text-ink-soft">
+          {demo ? 'A model hand, to show how it works. Not your movement.' : 'The video stays on this device. Nothing is recorded.'}
+        </p>
+        <Tip text={view.reps > 0 ? 'Finish now and save the repetitions done so far.' : 'Stop. Nothing is saved until a repetition has been counted.'} align="end">
+        <Button variant={view.reps > 0 ? 'primary' : 'outline'} size="md" className="min-w-[132px]" onClick={() => finishRef.current()} disabled={status !== 'live'}>
+          {view.reps > 0 ? (
+            <>
+              <Check size={16} weight="bold" aria-hidden="true" /> Finish here
+            </>
+          ) : (
+            'Stop'
+          )}
+        </Button>
+        </Tip>
       </div>
-
-      <div className="mt-3.5 flex items-center gap-1.5" aria-hidden="true">
-        {Array.from({ length: exercise.targetReps }, (_, index) => (
-          <span key={index} className={cx('h-1.5 flex-1 rounded-full transition-colors duration-300', index < view.reps ? 'bg-white' : 'bg-white/15')} />
-        ))}
-      </div>
-
-      <p className="mt-3 text-center text-[12.5px] leading-5 text-mist">
-        {demo ? 'A model hand, to show how it works. Not your movement.' : 'The video stays on this device. Nothing is recorded.'}
-      </p>
-
-      <Button variant="glass" size="md" block className="mt-3" onClick={() => finishRef.current()} disabled={status !== 'live'}>
-        {view.reps > 0 ? 'Finish here' : 'Stop'}
-      </Button>
     </main>
   );
 }

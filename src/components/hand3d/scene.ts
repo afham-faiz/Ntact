@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { Finger, Hand } from '../../domain/types';
-import { extendForearm, rigOf, tint, type Rig } from './rig';
+import type { Hand } from '../../domain/types';
+import { extendForearm, rigOf, tint, type Highlight, type Rig } from './rig';
 
 const MODEL_URL = `${import.meta.env.BASE_URL}models/hand/right.glb`;
 const PORCELAIN = '#F2F3F6';
@@ -76,7 +76,7 @@ export function mountHand(scene: THREE.Scene, side: Hand): Mount {
  * A copy of the model with its own geometry and porcelain material, the `highlight`
  * digit in gold, centred on the middle of the hand and added to `upright`.
  */
-export function placeHand(source: THREE.Object3D, upright: THREE.Group, highlight: Finger | null): { model: THREE.Object3D; rig: Rig; dispose: () => void } {
+export function placeHand(source: THREE.Object3D, upright: THREE.Group, highlight: Highlight): { model: THREE.Object3D; rig: Rig; dispose: () => void } {
   const model = cloneSkinned(source);
   const rig = rigOf(model);
   rig.mesh.frustumCulled = false;

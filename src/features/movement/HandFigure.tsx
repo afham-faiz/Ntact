@@ -130,10 +130,9 @@ function guideYaw(view: HandView): number {
   return 0;
 }
 
-/** The digit shown in gold: the one the movement is about, if there is one. */
-function guideHighlight(setup: ResolvedAssessment): Finger | null {
-  if (setup.definition.primary === 'opposition' || setup.definition.digits === 'one-finger') return setup.focus;
-  return null;
+/** Gold for the fingers marked (injured, or picked on the live screen), however many; white for the rest, and for the whole hand when none is marked. */
+function guideHighlight(setup: ResolvedAssessment): readonly Finger[] {
+  return setup.injured;
 }
 
 /** A selfie view mirrors you, so a right hand is drawn as the left hand you see in a mirror. */

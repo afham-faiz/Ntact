@@ -130,7 +130,7 @@ export function RulesPage() {
 
       <Section
         title="Triage rules"
-        note="Red means same-day review, amber means review soon. Each rule is routed to the team shown beside it. A record with no pending flag shows “No current review trigger”, which is not a statement about recovery."
+        note="Red means urgent review, amber means review soon. Each rule is routed to the team shown beside it. A record with no pending flag shows “Routine follow-up”: no rule has been met, which is not a statement about recovery."
         action={
           <Button
             variant="outline"
@@ -180,7 +180,7 @@ export function RulesPage() {
                       onChange={(event) => patchRule(rule.key, { level: event.target.value })}
                       className="h-10 rounded-[10px] border border-rule bg-paper px-2.5 text-[14px] font-semibold text-ink"
                     >
-                      <option value="RED">Same-day review</option>
+                      <option value="RED">Urgent review</option>
                       <option value="AMBER">Review soon</option>
                     </select>
                   </label>

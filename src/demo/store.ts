@@ -47,6 +47,7 @@ import {
   DEFAULT_SCENARIO,
   JUDGE_DEMO_SCENARIO,
   PRESET_HISTORY_DAYS,
+  SEED_INJURED,
   createSeedState,
   makeSeedTest,
   presetHistory,
@@ -117,6 +118,18 @@ function upgrade(state: DemoState): DemoState {
   };
 }
 
+/** Injured fingers were added later; seeded patients saved before then get theirs. */
+function withInjuredFingers(state: DemoState): DemoState {
+  if (state.patients.every((patient) => patient.injuredFingers !== undefined || !SEED_INJURED[patient.id])) return state;
+  return {
+    ...state,
+    patients: state.patients.map((patient) => {
+      const seeded = SEED_INJURED[patient.id];
+      return patient.injuredFingers === undefined && seeded && seeded.finger === patient.finger ? { ...patient, injuredFingers: [...seeded.injured] } : patient;
+    }),
+  };
+}
+
 let idCounter = 0;
 export function newId(prefix: string): string {
   idCounter += 1;
@@ -163,7 +176,7 @@ export class DemoStore {
       const raw = this.storage.getItem(STORAGE_KEY);
       if (!raw) return null;
       const parsed: unknown = JSON.parse(raw);
-      return isDemoState(parsed) ? upgrade(parsed) : null;
+      return isDemoState(parsed) ? withInjuredFingers(upgrade(parsed)) : null;
     } catch {
       return null;
     }
@@ -576,7 +589,7 @@ export class DemoStore {
   // ---------- patient profile ----------
 
   /** From patient onboarding: the minimum a patient is asked for. */
-  updateProfile(patientId: string, patch: { hand?: Hand; finger?: Finger; repairDate?: DateKey }): void {
+  updateProfile(patientId: string, patch: { hand?: Hand; finger?: Finger; injuredFingers?: Finger[]; repairDate?: DateKey }): void {
     this.update((state) => ({
       ...state,
       patients: state.patients.map((patient) => (patient.id === patientId ? { ...patient, ...patch } : patient)),

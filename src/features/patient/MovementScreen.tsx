@@ -17,11 +17,12 @@ import { ButtonLink, Card, Explainer } from '../../components/ui';
 import { cameraSupport } from '../../camera/cameraStream';
 import { dateKeyOf, relativeDay } from '../../domain/dates';
 import { AssessmentFlow } from '../movement/AssessmentFlow';
-import { MovementFigure } from '../movement/HandFigure';
+import { MovementGuide } from '../movement/HandFigure';
 import { SessionReport, SourceTag } from '../movement/SessionReport';
 import { TrendChart, TrendKey, trendPoints } from '../movement/TrendChart';
 import { ESTIMATE_NOTE, PATIENT_MEANING, VIEW_NAME, defaultSetup, fingerWords, formatPrimary, viewAdviceFor } from '../movement/words';
 import { Screen, SectionHeading, TopBar } from './PatientShell';
+import { injuredFingersOf, injuredSleeveFirst } from '../../domain/fingers';
 
 const primaryOf = (session: AssessmentSession): number | null => session.summary.primary.median;
 
@@ -69,7 +70,8 @@ export function MovementHome() {
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-[17px] font-bold leading-6 tracking-[-0.015em]">{definition.title}</span>
-                    <span className="block text-[14px] leading-5 text-ink-soft">{definition.summary}</span>
+                    <span className="block text-[12px] font-semibold leading-[18px] text-ink-faint">{definition.alsoCalled}</span>
+                    <span className="mt-0.5 block text-[14px] leading-5 text-ink-soft">{definition.summary}</span>
                     <span className="nums mt-1 block text-[13px] leading-5 text-ink-soft">
                       {latest ? (
                         <>
@@ -162,12 +164,13 @@ export function MovementIntroScreen() {
   const protocol = protocolFor(state.assessmentProtocols, patient.id);
   if (!protocol.enabled.includes(assessmentId)) return <Navigate to="/patient/movement" replace />;
 
-  const setup = resolveAssessment(assessmentId, patient.finger, protocol.overrides[assessmentId]);
+  const setup = resolveAssessment(assessmentId, injuredSleeveFirst(patient), protocol.overrides[assessmentId]);
   const { definition } = setup;
   const advice = viewAdviceFor(setup, defaultSetup());
   const sessions = sessionsOf(state.assessmentSessions ?? [], patient.id, assessmentId);
   const metric = METRIC_WORDS[definition.primary];
   const points = trendPoints(sessions, pick);
+  const injured = injuredFingersOf(patient);
 
   return (
     <Screen
@@ -180,30 +183,40 @@ export function MovementIntroScreen() {
         ) : undefined
       }
     >
-      <p className="-mt-1 text-[15.5px] leading-6 text-ink-soft">
-        {Math.round(setup.params.reps)} repetitions, each held for {setup.params.holdSeconds} seconds. About a minute.
-        {definition.digits === 'one-finger' ? ` For your ${fingerWords(setup.focus)}.` : ''}
+      <p className="-mt-1 text-[13px] font-semibold leading-5 text-ink-faint">{definition.alsoCalled}</p>
+
+      <div className="relative mt-3">
+        <MovementGuide setup={setup} hand={patient.hand} caption={false} />
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap gap-1.5">
+          <span className="rounded-full bg-white/95 px-3 py-1 text-[12.5px] font-bold leading-5 text-ink shadow-soft">{Math.round(setup.params.reps)} repetitions</span>
+          <span className="rounded-full bg-white/95 px-3 py-1 text-[12.5px] font-bold leading-5 text-ink shadow-soft">Hold {setup.params.holdSeconds} s</span>
+          <span className="rounded-full bg-white/95 px-3 py-1 text-[12.5px] font-bold leading-5 text-ink shadow-soft">About a minute</span>
+        </div>
+      </div>
+      <p className="mt-1.5 text-center text-[11.5px] leading-4 text-ink-soft">
+        An illustration, shown as a mirror would show you.{injured.length > 0 ? ` Gold marks ${injured.length === 5 ? 'all five fingers' : `your injured ${injured.length === 1 ? 'finger' : 'fingers'}`}.` : ''}
       </p>
 
-      <Card className="mt-4 p-5">
-        <MovementFigure setup={setup} hand={patient.hand} />
-        <ol className="mt-4 space-y-3.5">
+      <Card className="mt-3 p-5">
+        {definition.digits === 'one-finger' ? <p className="mb-3 text-[13.5px] font-bold leading-5 text-teal-600">For your {fingerWords(setup.focus)}</p> : null}
+        <ol className="space-y-3.5">
           {definition.steps.map((step, index) => (
             <li key={step} className="flex gap-3.5 text-[15.5px] leading-[23px] text-ink">
-              <span className="nums w-4 shrink-0 font-bold text-teal-600">{index + 1}</span>
+              <span className="nums grid size-6 shrink-0 place-items-center rounded-full bg-ink text-[12.5px] font-bold text-white">{index + 1}</span>
               <span>{step}</span>
             </li>
           ))}
         </ol>
       </Card>
 
-      <Card className="mt-3 px-5 py-4">
-        <p className="text-[13px] font-bold leading-5 text-teal-600">{VIEW_NAME[advice.view]}</p>
-        <p className="mt-1 text-[14.5px] leading-[22px] text-ink">{advice.reason}</p>
-        <p className="mt-2 text-[13.5px] leading-5 text-ink-soft">
-          <span className="font-bold text-ink">What is recorded. </span>
-          {definition.records}
-        </p>
+      <Card className="mt-3 divide-y divide-line-soft px-5 py-1">
+        <Explainer summary={`Where to put the camera: ${VIEW_NAME[advice.view].toLowerCase()}`}>
+          <p>{advice.reason}</p>
+        </Explainer>
+        <Explainer summary="What is recorded">
+          <p>{definition.records}</p>
+          <p className="mt-2">{PATIENT_MEANING.doesNot}</p>
+        </Explainer>
       </Card>
 
       {!support.supported ? (

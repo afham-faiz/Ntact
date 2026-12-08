@@ -17,7 +17,8 @@
  *    movement from where that hand started takes that offset out.
  *  - The positions are the standard tendon-gliding positions used in hand therapy
  *    (Wehbé and Hunter, 1985: straight hand, hook fist, tabletop, straight fist,
- *    full fist) and thumb opposition. Whether any of them is appropriate after a
+ *    full fist). The titles follow the names patient leaflets use; `alsoCalled`
+ *    gives the other names a clinician will know and thumb opposition. Whether any of them is appropriate after a
  *    particular repair, and when, is the treating team's decision. They are offered
  *    as demonstration assessments, switched on per patient by a clinician.
  *  - The recommended views are ones a person can actually hold. Turning the thumb
@@ -79,7 +80,8 @@ export const DEFINITIONS: Record<AssessmentId, AssessmentDefinition> = {
   'composite-fist': {
     id: 'composite-fist',
     version: 2,
-    title: 'Composite fist',
+    title: 'Full fist',
+    alsoCalled: 'Tendon-gliding exercise. Also called a composite fist',
     clinical: 'Combined flexion of the MCP, PIP and DIP joints, from an open hand to a full fist',
     maturity: 'core',
     summary: 'Open your hand, close it into a comfortable fist, hold, then open again.',
@@ -127,6 +129,7 @@ export const DEFINITIONS: Record<AssessmentId, AssessmentDefinition> = {
     id: 'hook-fist',
     version: 2,
     title: 'Hook fist',
+    alsoCalled: 'Tendon-gliding exercise. Also called the intrinsic-minus position',
     clinical: 'PIP and DIP flexion with the MCP joints kept comparatively extended',
     maturity: 'core',
     summary: 'Keep your knuckles straight and curl just the ends of your fingers into a hook.',
@@ -187,6 +190,7 @@ export const DEFINITIONS: Record<AssessmentId, AssessmentDefinition> = {
     id: 'tabletop',
     version: 2,
     title: 'Tabletop',
+    alsoCalled: 'Tendon-gliding exercise. Also called the intrinsic-plus position',
     clinical: 'MCP flexion with the PIP and DIP joints kept comparatively extended (intrinsic-plus position)',
     maturity: 'core',
     summary: 'Bend at the big knuckles only, keeping your fingers straight, like a flat table top.',
@@ -247,6 +251,7 @@ export const DEFINITIONS: Record<AssessmentId, AssessmentDefinition> = {
     id: 'thumb-opposition',
     version: 2,
     title: 'Thumb opposition',
+    alsoCalled: 'Thumb-to-fingertip opposition',
     clinical: 'Thumb tip brought to the tip of a chosen finger',
     maturity: 'exploratory',
     summary: 'Bring the tip of your thumb to the tip of one finger, hold, then move them apart.',
@@ -302,6 +307,7 @@ export const DEFINITIONS: Record<AssessmentId, AssessmentDefinition> = {
     id: 'digit-flexion',
     version: 2,
     title: 'Single finger flexion',
+    alsoCalled: 'Active range of motion of one finger',
     clinical: 'Flexion and extension of one chosen finger at the MCP, PIP and DIP joints',
     maturity: 'exploratory',
     summary: 'Bend one finger as far as is comfortable, hold briefly, then straighten it.',
@@ -385,12 +391,19 @@ export interface ResolvedAssessment {
   digits: Finger[];
   /** The digit the read-out is centred on. */
   focus: LongFinger;
+  /** The fingers marked as injured when the session was set up, in hand order. Drawn in gold and marked in the report. */
+  injured: Finger[];
 }
 
-/** Everything a session needs, for one patient's injured finger and whatever their clinician has set. */
-export function resolveAssessment(id: AssessmentId, injured: Finger, override?: ProtocolOverride): ResolvedAssessment {
+/**
+ * Everything a session needs, for one patient's injured fingers and whatever their clinician has set.
+ * `injured` is one finger or a list (any number, or none); the first long finger in the list
+ * centres the read-out unless the clinician has chosen one.
+ */
+export function resolveAssessment(id: AssessmentId, injured: Finger | readonly Finger[], override?: ProtocolOverride): ResolvedAssessment {
   const definition = DEFINITIONS[id];
-  const chosen = override?.finger ?? injured;
+  const list: Finger[] = typeof injured === 'string' ? [injured] : [...injured];
+  const chosen = override?.finger ?? list.find((finger) => finger !== 'thumb') ?? list[0] ?? 'index';
   // The thumb is not one of the four fingers these positions are made of; the index finger stands in as the read-out's focus.
   const focus: LongFinger = chosen === 'thumb' ? 'index' : chosen;
   return {
@@ -399,6 +412,7 @@ export function resolveAssessment(id: AssessmentId, injured: Finger, override?: 
     minGrade: override?.minGrade ?? 'inferred',
     digits: definition.digits === 'fingers' ? [...LONG] : [focus],
     focus,
+    injured: (['thumb', 'index', 'middle', 'ring', 'little'] as Finger[]).filter((finger) => list.includes(finger)),
   };
 }
 

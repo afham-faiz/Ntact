@@ -14,6 +14,7 @@ import type { AssessmentId, AssessmentSession, RepJoint, RepRecord } from '../as
 import { addDays, atLocalTime, type DateKey } from '../domain/dates';
 import type { Finger, Patient } from '../domain/types';
 import type { Grade, HandView, JointId, LongFinger } from '../tracking/geometry';
+import { injuredSleeveFirst } from '../domain/fingers';
 
 /** How far the injured finger gets, as a share of an easy full movement, at the start and end of each person's history. */
 const PROGRESS: Record<string, [from: number, to: number]> = {
@@ -62,12 +63,12 @@ interface SeedOptions {
 }
 
 export function makeSeedAssessment(
-  patient: Pick<Patient, 'id' | 'hand' | 'finger'>,
+  patient: Pick<Patient, 'id' | 'hand' | 'finger' | 'injuredFingers'>,
   day: DateKey,
   assessmentId: Exclude<AssessmentId, 'thumb-opposition'>,
   options: SeedOptions,
 ): AssessmentSession {
-  const setup = resolveAssessment(assessmentId, patient.finger);
+  const setup = resolveAssessment(assessmentId, injuredSleeveFirst(patient));
   const definition = DEFINITIONS[assessmentId];
   const full = FULL[assessmentId];
   const key = `${patient.id}|${day}|${assessmentId}`;
@@ -83,8 +84,8 @@ export function makeSeedAssessment(
   const jointsFor = (rep: number): RepRecord['joints'] => {
     const joints: RepRecord['joints'] = {};
     for (const finger of seen) {
-      const injured = finger === patient.finger;
-      // Uninjured fingers make the easy full movement; the injured one makes its share of it.
+      const injured = setup.injured.includes(finger);
+      // Uninjured fingers make the easy full movement; the injured ones make their share of it.
       const share = injured ? options.level : 0.97;
       const entry: Partial<Record<JointId, RepJoint>> = {};
       for (const joint of ['mcp', 'pip', 'dip'] as const) {

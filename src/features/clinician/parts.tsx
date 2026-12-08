@@ -4,6 +4,7 @@ import { C } from '../../components/palette';
 import { cx } from '../../components/ui';
 import { LEVEL_LABEL, RULE_LABEL } from '../../domain/triage';
 import type { Finger, Hand, Patient, SensationTest, TriageFlag, TriageLevel, TriageRuleId } from '../../domain/types';
+import { injuredFingersOf, injuredWords } from '../../domain/fingers';
 
 /** Outcome as a shape plus words. The shapes match the chart legend. */
 export function OutcomeMark({ outcome, className }: { outcome: SensationTest['outcome'] | 'NONE'; className?: string }) {
@@ -54,8 +55,17 @@ export function fingerName(finger: Finger): string {
   return FINGER_LABEL[finger];
 }
 
+/** Where the sleeve is: "Right index finger". */
 export function injurySite(patient: Pick<Patient, 'hand' | 'finger'>): string {
   return `${HAND_LABEL[patient.hand]} ${FINGER_LABEL[patient.finger]}`;
+}
+
+/** Which fingers were injured: "Right index and middle fingers", "Right hand, all five fingers", "Right hand, no finger marked". */
+export function injuredSite(patient: Pick<Patient, 'hand' | 'finger' | 'injuredFingers'>): string {
+  const injured = injuredFingersOf(patient);
+  const words = injuredWords(injured);
+  if (injured.length === 0 || injured.length === 5) return `${HAND_LABEL[patient.hand]} hand, ${words}`;
+  return `${HAND_LABEL[patient.hand]} ${words.replace(/^the /, '')}`;
 }
 
 export const LEVEL_STYLE: Record<TriageLevel, { chip: string; bar: string; text: string; soft: string; hex: string }> = {
@@ -65,8 +75,8 @@ export const LEVEL_STYLE: Record<TriageLevel, { chip: string; bar: string; text:
 };
 
 /** Review status. Icon and wording differ per level, so it never relies on colour alone. */
-export function TriageChip({ level, compact = false, className }: { level: TriageLevel; compact?: boolean; className?: string }) {
-  const label = level === 'GREEN' && compact ? 'No current trigger' : LEVEL_LABEL[level];
+export function TriageChip({ level, className }: { level: TriageLevel; className?: string }) {
+  const label = LEVEL_LABEL[level];
   return (
     <span
       className={cx(

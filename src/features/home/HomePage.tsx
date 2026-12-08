@@ -594,6 +594,11 @@ export function HomePage() {
         >
           <p>A worklist ordered by review status. Each record shows why it is flagged, with the test results, the movement estimates and the check-ins behind it.</p>
           <p>The rules that raise a flag are provisional, and set by the clinical team.</p>
+          <p>
+            Or no log-in at all: a progress report at an interval you agree, and a message between reports only when intervention
+            may be needed. We are offering both, and want to hear which you would use.{' '}
+            <Link to="/clinician/reports" className="font-semibold text-[#14213D] underline decoration-[#ECB424] decoration-2 underline-offset-4">See a sample report</Link>
+          </p>
         </Feature>
         <Principles />
         <WaysIn />

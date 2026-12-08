@@ -14,7 +14,7 @@ import {
 } from '../../domain/selectors';
 import { LEVEL_LABEL, ROUTE_LABEL, RULE_LABEL, RULE_ROUTE, compareLevels, triageSummaries, type TriageSummary } from '../../domain/triage';
 import type { DemoState, Patient, SensationTest, TriageLevel } from '../../domain/types';
-import { injurySite, outcomeText } from './parts';
+import { injuredSite, outcomeText } from './parts';
 
 interface Row {
   patient: Patient;
@@ -159,7 +159,7 @@ export function WorklistPage() {
         if ((filter === 'RED' || filter === 'AMBER' || filter === 'GREEN') && row.triage.level !== filter) return false;
         if (filter === 'missed' && !row.triage.pending.some((flag) => flag.ruleId === 'MISSED_TESTS')) return false;
         if (!needle) return true;
-        return `${row.patient.name} ${row.patient.demoId} ${injurySite(row.patient)}`.toLowerCase().includes(needle);
+        return `${row.patient.name} ${row.patient.demoId} ${injuredSite(row.patient)}`.toLowerCase().includes(needle);
       })
       .sort(SORTERS[sort]);
   }, [rows, query, filter, sort]);
@@ -197,10 +197,22 @@ export function WorklistPage() {
 
       {/* Summary: one panel, four cells. The triage cells filter the list. */}
       <div className="glass grid overflow-hidden rounded-[22px] sm:grid-cols-3 [&>*]:border-rule sm:[&>*]:border-l sm:[&>*:first-child]:border-l-0 max-sm:[&>*+*]:border-t">
-        <Stat tone={LEVEL_TEXT.RED} value={counts.RED} label="Same-day review" note="Wound, skin or pain: look today" selected={filter === 'RED'} onSelect={() => toggle('RED')} />
+        <Stat tone={LEVEL_TEXT.RED} value={counts.RED} label="Urgent review" note="Wound, skin or pain: look today" selected={filter === 'RED'} onSelect={() => toggle('RED')} />
         <Stat tone={LEVEL_TEXT.AMBER} value={counts.AMBER} label="Review soon" note="A rule has been met" selected={filter === 'AMBER'} onSelect={() => toggle('AMBER')} />
-        <Stat tone={LEVEL_TEXT.GREEN} value={counts.GREEN} label="No current review trigger" note="Can be considered for patient-initiated follow-up" selected={filter === 'GREEN'} onSelect={() => toggle('GREEN')} />
+        <Stat tone={LEVEL_TEXT.GREEN} value={counts.GREEN} label="Routine follow-up" note="No rule met. Can be considered for patient-initiated follow-up" selected={filter === 'GREEN'} onSelect={() => toggle('GREEN')} />
       </div>
+
+      {/* The proposed alternative to logging in. Offered beside the dashboard, not instead of it. */}
+      <Link
+        to="/clinician/reports"
+        className="mt-3 flex items-center justify-between gap-4 rounded-[16px] bg-[#FFF6DC] px-5 py-3 text-[14px] leading-5 text-[#5E430A] ring-1 ring-inset ring-[#F0D78E] transition-colors hover:bg-[#FFEFC2]"
+      >
+        <span>
+          <span className="font-bold">Rather not log in?</span> A progress report at an agreed interval, with a message only when
+          intervention may be needed. A proposed option: we want to hear what you think.
+        </span>
+        <span className="shrink-0 font-bold underline underline-offset-4">See a sample</span>
+      </Link>
 
       {/* Patient table */}
       <div className="glass mt-6 overflow-hidden rounded-[22px]">
@@ -274,7 +286,7 @@ export function WorklistPage() {
                   <tr key={row.patient.id} onClick={() => navigate(href)} className="group cursor-pointer border-b border-rule/70 align-middle last:border-b-0 hover:bg-floor/70">
                     <td className="py-4 pl-6 pr-4">
                       <span className={cx('flex items-center gap-2.5 text-[14.5px] font-bold leading-5', level === 'GREEN' ? 'font-medium text-ink-soft' : LEVEL_TEXT[level])}>
-                        {level === 'GREEN' ? 'No current trigger' : LEVEL_LABEL[level]}
+                        {LEVEL_LABEL[level]}
                       </span>
                     </td>
 
@@ -283,7 +295,7 @@ export function WorklistPage() {
                         {row.patient.name}
                       </Link>
                       <span className="block truncate text-[13px] leading-5 text-ink-soft">
-                        {injurySite(row.patient)}
+                        {injuredSite(row.patient)}
                         <span className="nums">, week {Math.floor(row.daysSinceRepair / 7)} since repair</span>
                       </span>
                     </td>
@@ -339,11 +351,11 @@ export function WorklistPage() {
                 <Link to={`/clinician/patients/${row.patient.id}`} className="flex items-start gap-3 px-5 py-4 hover:bg-floor/70">
                   <div className="min-w-0 flex-1">
                     <span className={cx('block text-[13px] font-bold leading-5', level === 'GREEN' ? 'font-medium text-ink-soft' : LEVEL_TEXT[level])}>
-                      {level === 'GREEN' ? 'No current trigger' : LEVEL_LABEL[level]}
+                      {LEVEL_LABEL[level]}
                     </span>
                     <span className="mt-0.5 block truncate text-[16px] font-bold leading-6 tracking-[-0.01em] text-ink">{row.patient.name}</span>
                     <span className="block text-[13px] leading-5 text-ink-soft">
-                      {injurySite(row.patient)}
+                      {injuredSite(row.patient)}
                       <span className="nums">, week {Math.floor(row.daysSinceRepair / 7)} since repair</span>
                     </span>
                     <span className="mt-1 block text-[13px] leading-5 text-ink-soft">

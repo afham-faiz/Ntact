@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Hand3DOptions } from './index';
 import { poseAt, resolvePose } from './poses';
-import { applyPose, type Rig } from './rig';
+import { applyPose, highlightedDigits, type Rig } from './rig';
 import { lightScene, loadModel, mountHand, placeHand } from './scene';
 
 function prefersReducedMotion() {
@@ -36,6 +36,7 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
   const [ready, setReady] = useState(false);
   const sequenceKey = sequence ? JSON.stringify(sequence) : '';
   const poseKey = typeof pose === 'string' ? pose : JSON.stringify(pose);
+  const highlightKey = highlightedDigits(highlight).sort().join(',');
   // What can change while the hand is on screen. Read every frame, so a new pose or
   // turn never rebuilds the scene: a live guide changes stage several times a second.
   const live = useRef({ pose, sequence, yaw, sway, turn, follow });
@@ -150,7 +151,7 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
     loadModel()
       .then((source) => {
         if (disposed) return;
-        const placed = placeHand(source, upright, highlight);
+        const placed = placeHand(source, upright, highlightedDigits(highlight));
         rig = placed.rig;
         unplace = placed.dispose;
         resize();
@@ -173,7 +174,8 @@ export function HandCanvas({ pose = 'open', sequence, highlight = 'index', side 
       renderer.forceContextLoss();
       canvas.remove();
     };
-  }, [highlight, side, framing]);
+    // Keyed on which digits are gold, not on the identity of the array that lists them.
+  }, [highlightKey, side, framing]);
 
   // A new pose or sequence starts from its beginning; a new turn just draws.
   useEffect(() => {

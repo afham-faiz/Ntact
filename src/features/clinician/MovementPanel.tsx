@@ -239,7 +239,7 @@ export function FollowUpControl({ patient, state, level }: { patient: Patient; s
           </>
         ) : (
           <>
-            <span className="font-bold">No current review trigger.</span> Records like this one can be considered for
+            <span className="font-bold">Routine follow-up.</span> Records like this one can be considered for
             patient-initiated follow-up, which frees a routine appointment. That is your decision, not the app’s.
           </>
         )}

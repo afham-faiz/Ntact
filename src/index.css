@@ -69,7 +69,7 @@
   --color-amber-500: #d98a10;
   --color-amber-700: #96580a;
 
-  /* "Wine" tokens now hold the slide red: same-day review and problems only */
+  /* "Wine" tokens now hold the slide red: urgent review and problems only */
   --color-wine-50: #fbefee;
   --color-wine-100: #f6dcda;
   --color-wine-300: #e0a19e;
@@ -77,7 +77,7 @@
   --color-wine-600: #b8413c;
   --color-wine-800: #8e2f2b;
 
-  /* Green: no current review trigger */
+  /* Green: routine follow-up */
   --color-green-50: #eaf7ee;
   --color-green-100: #d2efda;
   --color-green-500: #2f9e5b;

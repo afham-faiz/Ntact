@@ -472,6 +472,7 @@ function ClinicianSection({ patientId }: { patientId: string }) {
       { id: `${BASE}clinician`, title: 'Worklist' },
       { id: `${BASE}clinician/patients/${patientId}?tab=movement`, title: 'Patient record' },
       { id: `${BASE}clinician/reviews`, title: 'Reviews' },
+      { id: `${BASE}clinician/reports`, title: 'Reports' },
       { id: `${BASE}clinician/rules`, title: 'Rules' },
     ],
     [patientId],

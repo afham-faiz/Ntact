@@ -67,7 +67,7 @@ describe('patient: movement assessment', () => {
       </MemoryRouter>,
     );
     // The first link for each is the assessment itself; the ones below it are past sessions.
-    expect(screen.getAllByRole('link', { name: /Composite fist/ })[0]).toHaveAttribute('href', '/patient/movement/composite-fist');
+    expect(screen.getAllByRole('link', { name: /Full fist/ })[0]).toHaveAttribute('href', '/patient/movement/composite-fist');
     expect(screen.getAllByRole('link', { name: /Hook fist/ })[0]).toHaveAttribute('href', '/patient/movement/hook-fist');
     expect(screen.getAllByRole('link', { name: /Tabletop/ })[0]).toHaveAttribute('href', '/patient/movement/tabletop');
     // The exploratory ones are not offered until a clinician offers them.
@@ -96,9 +96,12 @@ describe('patient: movement assessment', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: 'Hook fist' })).toBeInTheDocument();
-    expect(screen.getByText(/3 repetitions, each held for 2 seconds/)).toBeInTheDocument();
+    expect(screen.getByText('3 repetitions')).toBeInTheDocument();
+    expect(screen.getByText('Hold 2 s')).toBeInTheDocument();
+    // Its other names, as a clinician would know them.
+    expect(screen.getByText(/intrinsic-minus position/)).toBeInTheDocument();
     // The comfortable view for a hook in front of a camera, and the movement shown as a drawing.
-    expect(screen.getByText('Palm view')).toBeInTheDocument();
+    expect(screen.getByText('Where to put the camera: palm view')).toBeInTheDocument();
     expect(screen.getByText(/An illustration, shown as a mirror would show you/)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Hook fist: .*Illustration/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Watch a synthetic demonstration instead' })).toHaveAttribute('href', '/patient/movement/hook-fist/live?mode=replay');
@@ -264,7 +267,7 @@ describe('clinician: movement assessments', () => {
     await user.click(within(opposition).getByRole('button', { name: 'Offer' }));
     expect(demoStore.getState().assessmentProtocols[patient().id].enabled).toContain('thumb-opposition');
 
-    const fist = rows.find((row) => within(row).queryByText('Composite fist')) as HTMLElement;
+    const fist = rows.find((row) => within(row).queryByText('Full fist')) as HTMLElement;
     await user.click(within(fist).getByRole('button', { name: 'Settings' }));
     expect(within(fist).getByText(/Not a therapeutic target/)).toBeInTheDocument();
     await user.selectOptions(within(fist).getByLabelText(/Joints accepted/), 'direct');
@@ -314,7 +317,7 @@ describe('when someone is finding the movement difficult', () => {
     const recording = synthesise(repetitionKeys({ side: person.hand, from: 'open', to: 'fist', reps: 3, amount: 0.4 }), { camera: { yaw: yawForView('palmar', person.hand) } });
     let result: RunResult | null = null;
 
-    render(<Runner setup={setup} hand={person.hand} title="Composite fist" recording={recording} audience="patient" onFinished={(value) => (result = value)} />);
+    render(<Runner setup={setup} hand={person.hand} title="Full fist" recording={recording} audience="patient" onFinished={(value) => (result = value)} />);
     for (let step = 0; step < 1500 && !screen.queryByText('Finding the movement difficult?'); step += 1) {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(16);
@@ -414,12 +417,68 @@ describe('the walkthrough', () => {
       </MemoryRouter>,
     );
     await user.keyboard('4');
-    expect(screen.getByRole('heading', { name: 'Composite fist: what was captured' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Full fist: what was captured' })).toBeInTheDocument();
     expect(screen.getByText('3 of 3')).toBeInTheDocument();
 
     await user.keyboard('r');
     await user.click(screen.getByRole('button', { name: 'Reset' }));
     expect(demoStore.getState().assessmentSessions).toHaveLength(seeded);
     expect(screen.getByRole('heading', { level: 1, name: /Recovery after a fingertip nerve injury/ })).toBeInTheDocument();
+  });
+});
+
+describe('picking the fingers to watch on the live screen', () => {
+  it('starts with the injured fingers, lets any number be picked, and keeps the pick with the session', async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout', 'performance', 'Date'] });
+    const person = patient();
+    const setup = resolveAssessment('composite-fist', ['middle', 'ring']);
+    let result: RunResult | null = null;
+    render(<Runner setup={setup} hand={person.hand} title="Full fist" recording={syntheticRecordingFor(setup, person.hand)} audience="patient" onFinished={(value) => (result = value)} />);
+    for (let step = 0; step < 200 && !screen.queryByRole('group', { name: 'Fingers to watch' }); step += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(16);
+      });
+    }
+    const group = screen.getByRole('group', { name: 'Fingers to watch' });
+    const box = (name: string) => within(group).getByRole('checkbox', { name });
+    expect(box('Middle')).toHaveAttribute('aria-checked', 'true');
+    expect(box('Ring')).toHaveAttribute('aria-checked', 'true');
+    expect(box('Index')).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(box('Index'));
+    fireEvent.click(box('Ring'));
+    expect(box('Index')).toHaveAttribute('aria-checked', 'true');
+    expect(box('Ring')).toHaveAttribute('aria-checked', 'false');
+    // Several picked: a small table of their angles rather than one finger's dials.
+    expect(screen.getByRole('table', { name: 'Estimated flexion of the marked fingers' })).toBeInTheDocument();
+    // Each control says what it does on hover.
+    expect(screen.getByText(/Restart: clears the repetitions so far/)).toBeInTheDocument();
+    expect(screen.getByText('Tap to mark the ring finger gold and show its angles.')).toBeInTheDocument();
+
+    fireEvent.click(box('Index'));
+    fireEvent.click(box('Middle'));
+    expect(screen.getByText(/Pick a finger above to see its angles/)).toBeInTheDocument();
+    fireEvent.click(box('Middle'));
+    fireEvent.click(box('Index'));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    const finished = result as RunResult | null;
+    expect(finished?.marked).toEqual(['index', 'middle']);
+    // Saved, the fingers picked are the ones the session is about.
+    const run = runOf('composite-fist');
+    const saved = saveRun(person, run.setup, { ...run.result, marked: ['ring', 'index'] });
+    expect(saved?.injured).toEqual(['index', 'ring']);
+  }, 60_000);
+
+  it('offers the same buttons in free tracking, starting with the index finger', () => {
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: vi.fn(), enumerateDevices: async () => [] } });
+    const person = patient();
+    render(<Runner setup={null} hand={person.hand} title="Live tracking" recording={syntheticRecordingFor(resolveAssessment('composite-fist', 'index'), person.hand)} audience="clinical" onFinished={() => undefined} />);
+    const group = screen.getByRole('group', { name: 'Fingers to watch' });
+    expect(within(group).getAllByRole('checkbox')).toHaveLength(5);
+    expect(within(group).getByRole('checkbox', { name: 'Index' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(group).getByRole('checkbox', { name: 'Thumb' })).toHaveAttribute('aria-checked', 'false');
   });
 });

@@ -51,8 +51,8 @@ function StatusBar({ dark }: { dark: boolean }) {
 
 function PhoneScreen() {
   const location = useLocation();
-  // A movement assessment sits on the app's light ground, with a dark camera picture; the other full-screen sessions are navy.
-  const light = /^\/patient\/movement\/[^/]+\/live/.test(location.pathname);
+  // Guided exercises and movement assessments sit on the app's light ground, with a dark camera picture; a running sensation test is navy.
+  const light = /^\/patient\/(exercise|movement)\/[^/]+\/live/.test(location.pathname);
   const immersive = useImmersive() && !light;
   // The home screen opens on a navy masthead, so the top of the phone is navy there.
   const home = location.pathname === '/patient' || location.pathname === '/patient/';
@@ -111,7 +111,9 @@ export function PatientFrame() {
       <ScrollMemory />
       <div className="ground-wide min-h-dvh frame:grid frame:place-items-center frame:px-6 frame:py-5 lg:grid-cols-[1fr_auto_1fr] lg:gap-14">
         <aside className="hidden max-w-[260px] justify-self-end lg:block">
-          <Wordmark />
+          <Link to="/home" aria-label="Ntact: back to the home page" title="Back to the Ntact home page" className="inline-block rounded-[10px]">
+            <Wordmark />
+          </Link>
           <p className="mt-7 font-display text-[30px] leading-9 tracking-[-0.01em] text-ink">Patient app</p>
           <p className="mt-2 text-[14.5px] leading-6 text-ink-soft">
             Shown as {patient.name}, a fictional person.{' '}

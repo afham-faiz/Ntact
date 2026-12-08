@@ -27,7 +27,8 @@ export interface DrawOptions {
   mirrored: boolean;
   /** Draw a solid stylised hand under the skeleton: the demonstration where the porcelain hand cannot be drawn. */
   solid: boolean;
-  injured: Finger;
+  /** The fingers drawn in gold: the injured ones, or whichever were picked on the screen. Any number, or none. */
+  marked: readonly Finger[];
   /** False while the hand is in view but not yet counted (framing, settling). Drawn dimmer. */
   active: boolean;
   /** Milliseconds since the last completed repetition, or null. */
@@ -68,7 +69,7 @@ function line(ctx: CanvasRenderingContext2D, a: Pixel, b: Pixel): void {
 }
 
 export function drawHand(ctx: CanvasRenderingContext2D, frame: HandFrame | null, options: DrawOptions): void {
-  const { width, height, injured, active, sinceRep, solid } = options;
+  const { width, height, marked, active, sinceRep, solid } = options;
   ctx.clearRect(0, 0, width, height);
   if (!frame) return;
 
@@ -115,7 +116,7 @@ export function drawHand(ctx: CanvasRenderingContext2D, frame: HandFrame | null,
   for (const pass of ['under', 'over'] as const) {
     for (const [a, b] of HAND_BONES) {
       const finger = boneFinger(a, b);
-      const gold = finger === injured;
+      const gold = finger !== null && marked.includes(finger);
       if (pass === 'under') {
         ctx.strokeStyle = `rgba(${SHADE}, ${0.55 * strength})`;
         ctx.lineWidth = core + 2.5;

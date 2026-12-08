@@ -17,6 +17,7 @@ import type { DeviceSource } from '../../devices/source';
 import { formatDateFull } from '../../domain/dates';
 import type { DeviceMode } from '../../domain/types';
 import { injurySite } from '../clinician/parts';
+import { injuredFingersOf, injuredShort } from '../../domain/fingers';
 import { LISTED_NAME, PROBLEM_COPY, linkHeadline } from './deviceCopy';
 import { Screen, SectionHeading, TopBar } from './PatientShell';
 
@@ -176,6 +177,7 @@ export function DeviceScreen() {
           <span id="your-details">Your details</span>
         </SectionHeading>
         <Card className="mt-2.5 divide-y divide-line-soft px-5">
+          <Row label="Injured fingers">{injuredShort(injuredFingersOf(patient))}</Row>
           <Row label="Sleeve is worn on">{injurySite(patient)}</Row>
           <Row label="Surgery date">{formatDateFull(patient.repairDate)}</Row>
           <Link to="/onboarding?step=3" className="flex min-h-12 items-center justify-between gap-3 py-2 text-[14.5px] font-semibold text-ink">

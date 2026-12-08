@@ -11,6 +11,14 @@ import type { Finger } from '../../domain/types';
 import { LONG_FINGERS, type LongFinger } from '../../tracking/geometry';
 import { digitBonePattern, type HandPose3D } from './poses';
 
+/** The digits drawn in gold: one, several, all five or none. */
+export type Highlight = Finger | readonly Finger[] | null;
+
+export function highlightedDigits(highlight: Highlight | undefined): Finger[] {
+  if (!highlight) return [];
+  return typeof highlight === 'string' ? [highlight] : [...highlight];
+}
+
 export interface Rig {
   bones: Record<string, THREE.Bone>;
   rest: Record<string, { position: THREE.Vector3; quaternion: THREE.Quaternion }>;
@@ -129,13 +137,13 @@ export function extendForearm(geometry: THREE.BufferGeometry, length = FOREARM) 
  * Vertex colours: `base` everywhere, `accent` on the highlighted digit, blended by how
  * much of each vertex that digit's bones carry so the edge is soft at the knuckle.
  */
-export function tint(rig: Rig, base: string, accent: string, highlight: Finger | null): THREE.BufferAttribute {
+export function tint(rig: Rig, base: string, accent: string, highlight: Highlight): THREE.BufferAttribute {
   const geometry = rig.mesh.geometry;
   const skinIndex = geometry.getAttribute('skinIndex');
   const skinWeight = geometry.getAttribute('skinWeight');
-  const pattern = highlight ? digitBonePattern(highlight) : null;
+  const patterns = highlightedDigits(highlight).map(digitBonePattern);
   const lit = new Set<number>();
-  if (pattern) rig.mesh.skeleton.bones.forEach((bone, index) => (pattern.test(bone.name) ? lit.add(index) : undefined));
+  rig.mesh.skeleton.bones.forEach((bone, index) => (patterns.some((pattern) => pattern.test(bone.name)) ? lit.add(index) : undefined));
   const from = new THREE.Color(base);
   const to = new THREE.Color(accent);
   const colour = new THREE.Color();

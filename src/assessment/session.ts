@@ -114,6 +114,7 @@ export function buildSession(inputs: SessionInputs): AssessmentSession {
     detectedHand: inputs.detectedHand,
     digits: [...setup.digits],
     focus: setup.focus,
+    injured: [...setup.injured],
     params: { ...setup.params },
     minGrade: setup.minGrade,
     capture: inputs.capture,

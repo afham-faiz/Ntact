@@ -69,6 +69,11 @@ export interface AssessmentDefinition {
   /** Bumped whenever the criteria or the way a value is taken changes, so old and new sessions are not silently compared. */
   version: number;
   title: string;
+  /**
+   * The name it goes by in hand-therapy leaflets and the literature, when that differs
+   * from or adds to the title (for example the tendon-gliding series of Wehbé and Hunter).
+   */
+  alsoCalled: string;
   /** The anatomical description a clinician would recognise. */
   clinical: string;
   /** core: one of the three the prototype is built around. exploratory: implemented, less settled. */
@@ -269,6 +274,8 @@ export interface AssessmentSession {
   digits: Finger[];
   /** The digit the read-out is centred on (the injured finger where it is one of those assessed). */
   focus: Finger;
+  /** The fingers marked as injured when the session started. Absent on sessions saved before it was recorded. */
+  injured?: Finger[];
   params: Record<string, number>;
   minGrade: Exclude<Grade, 'unavailable'>;
   capture: CaptureInfo;

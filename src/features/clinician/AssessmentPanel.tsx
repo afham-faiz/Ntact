@@ -26,6 +26,7 @@ import { DIGIT_JOINTS, type Grade, type JointId } from '../../tracking/geometry'
 import { SessionReport, SourceTag } from '../movement/SessionReport';
 import { TrendChart, TrendKey, trendPoints } from '../movement/TrendChart';
 import { ESTIMATE_NOTE, FINGER_NAME, GRADE_WORD, JOINT_NAME, VIEW_NAME, formatAngle, formatPrimary } from '../movement/words';
+import { injuredSleeveFirst } from '../../domain/fingers';
 
 type Measure = 'primary' | `${Finger}.${JointId}.${'flex' | 'ext' | 'arc'}`;
 
@@ -555,7 +556,7 @@ export function ProtocolPanel({ patient, state }: { patient: Patient; state: Dem
           const enabled = protocol.enabled.includes(id);
           const current = protocol.overrides[id];
           const params = resolveParams(definition, current);
-          const resolved = resolveAssessment(id, patient.finger, current);
+          const resolved = resolveAssessment(id, injuredSleeveFirst(patient), current);
           const changed = definition.params.some((spec) => params[spec.key] !== spec.default) || (current?.minGrade ?? 'inferred') !== 'inferred' || current?.finger !== undefined;
           return (
             <li key={id} className="py-3">
@@ -565,6 +566,7 @@ export function ProtocolPanel({ patient, state }: { patient: Patient; state: Dem
                     {definition.title}
                     {definition.maturity === 'exploratory' ? <span className="ml-2 text-[11.5px] font-semibold text-ink-faint">Exploratory</span> : null}
                   </span>
+                  <span className="block text-[12px] leading-[18px] text-ink-faint">{definition.alsoCalled}</span>
                   <span className={cx('block text-[12.5px] leading-5', enabled ? 'text-teal-700' : 'text-ink-soft')}>
                     {enabled ? 'Offered to this patient' : 'Not offered'}
                     {changed ? ' · settings changed' : ''}

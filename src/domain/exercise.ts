@@ -60,6 +60,8 @@ export type ExerciseMetric = 'fist' | 'hook';
 export interface ExerciseDefinition {
   id: ExerciseId;
   title: string;
+  /** What a hand therapist would call it. */
+  alsoCalled: string;
   /** One line for the list. */
   summary: string;
   targetReps: number;
@@ -83,6 +85,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDefinition> = {
   'finger-slides': {
     id: 'finger-slides',
     title: 'Finger slides',
+    alsoCalled: 'A hook fist done with the hand flat on a table',
     summary: 'Hand flat on the table. Slide your fingertips back so your knuckles lift.',
     targetReps: 10,
     phase: 1,
@@ -107,6 +110,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDefinition> = {
   'open-close': {
     id: 'open-close',
     title: 'Open and close',
+    alsoCalled: 'Full fist to straight hand: active finger flexion and extension',
     summary: 'Make a gentle fist, then stretch your fingers out wide.',
     targetReps: 10,
     phase: 1,
@@ -131,6 +135,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDefinition> = {
   'putty-squeeze': {
     id: 'putty-squeeze',
     title: 'Putty squeeze',
+    alsoCalled: 'Therapy putty grip',
     summary: 'Squeeze therapy putty or a soft ball, then let go.',
     targetReps: 10,
     phase: 2,

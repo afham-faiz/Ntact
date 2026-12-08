@@ -165,8 +165,8 @@ describe('flag wording', () => {
     }
   });
 
-  it('labels GREEN as "No current review trigger", never as a statement about recovery', () => {
-    expect(LEVEL_LABEL.GREEN).toBe('No current review trigger');
+  it('labels GREEN as "Routine follow-up", never as a statement about recovery', () => {
+    expect(LEVEL_LABEL.GREEN).toBe('Routine follow-up');
     for (const word of ['recover', 'normal', 'healthy', 'good']) {
       expect(LEVEL_LABEL.GREEN.toLowerCase()).not.toContain(word);
     }

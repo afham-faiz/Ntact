@@ -69,6 +69,8 @@ interface PatientPlan {
   name: string;
   hand: Hand;
   finger: Finger;
+  /** When more than the sleeve finger was injured. Absent: just the sleeve finger. */
+  injuredFingers?: Finger[];
   repairDaysAgo: number;
   enrolledDaysAgo: number;
   clinical: ClinicalSetup;
@@ -150,6 +152,7 @@ const PLANS: PatientPlan[] = [
     name: 'Tomás Reyes',
     hand: 'left',
     finger: 'middle',
+    injuredFingers: ['middle', 'ring'],
     repairDaysAgo: 47,
     enrolledDaysAgo: 42,
     clinical: { segment: null, repairToTipMm: 62 },
@@ -242,6 +245,7 @@ const PLANS: PatientPlan[] = [
     name: 'Aiko Tanaka',
     hand: 'right',
     finger: 'little',
+    injuredFingers: ['ring', 'little'],
     repairDaysAgo: 22,
     enrolledDaysAgo: 18,
     clinical: { segment: 'proximal', repairToTipMm: null },
@@ -326,6 +330,7 @@ const PLANS: PatientPlan[] = [
     name: 'Leon Fischer',
     hand: 'left',
     finger: 'ring',
+    injuredFingers: ['index', 'middle', 'ring', 'little'],
     repairDaysAgo: 29,
     enrolledDaysAgo: 24,
     clinical: { segment: null, repairToTipMm: 35 },
@@ -436,6 +441,7 @@ function buildPatient(plan: PatientPlan, anchor: DateKey): Patient {
     firstName: plan.name.split(' ')[0],
     hand: plan.hand,
     finger: plan.finger,
+    ...(plan.injuredFingers ? { injuredFingers: [...plan.injuredFingers] } : {}),
     injury: 'Digital nerve repair',
     repairDate: addDays(anchor, -plan.repairDaysAgo),
     enrolledDate: addDays(anchor, -plan.enrolledDaysAgo),
@@ -557,6 +563,15 @@ function seedNotes(anchor: DateKey): ClinicianNote[] {
 }
 
 /** Build a complete, reproducible demo state for the given calendar day. */
+/**
+ * The fictional patients who had more than the sleeve finger injured. A state saved
+ * before injured fingers were recorded is given these, as long as the sleeve finger
+ * has not been changed since.
+ */
+export const SEED_INJURED: Record<string, { finger: Finger; injured: Finger[] }> = Object.fromEntries(
+  PLANS.filter((plan) => plan.injuredFingers).map((plan) => [plan.id, { finger: plan.finger, injured: [...(plan.injuredFingers as Finger[])] }]),
+);
+
 export function createSeedState(anchor: DateKey, scenario: Scenario = DEFAULT_SCENARIO): DemoState {
   const patients = PLANS.map((plan) => buildPatient(plan, anchor));
   const tests: SensationTest[] = [];

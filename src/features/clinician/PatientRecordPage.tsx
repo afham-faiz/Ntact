@@ -17,7 +17,7 @@ import { FollowUpControl, MovementPanel, WeeklyPanel } from './MovementPanel';
 import { DIRECTION_CAVEAT, LEVEL_LABEL, RESULT_RULES, ROUTE_LABEL, ROUTE_REASON, RULE_LABEL, RULE_ROUTE, deriveFlags, triageSummaries } from '../../domain/triage';
 import type { TriageLevel } from '../../domain/types';
 import { ClinicalSetupModal, FlagModal, LOCAL_ONLY, NoteModal, RecordReviewModal } from './modals';
-import { OutcomeMark, injurySite, outcomeKind, testSourceLabel } from './parts';
+import { OutcomeMark, injuredSite, injurySite, outcomeKind, testSourceLabel } from './parts';
 
 type Range = '14' | '30' | '90';
 const RANGES: { value: Range; label: string }[] = [
@@ -150,7 +150,7 @@ export function PatientRecordPage() {
           <div>
             <h1 className="serif text-[34px] leading-10 text-ink">{patient.name}</h1>
             <p className="nums mt-1 text-[14.5px] leading-6 text-ink-soft">
-              {injurySite(patient)}. {patient.injury}, {daysSinceRepair} days since repair (week {Math.floor(daysSinceRepair / 7)}). {patient.demoId}, fictional.
+              {injuredSite(patient)}. {patient.injury}, {daysSinceRepair} days since repair (week {Math.floor(daysSinceRepair / 7)}). {patient.demoId}, fictional.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -557,7 +557,9 @@ export function PatientRecordPage() {
           <Panel>
             <Head title="Clinical setup" />
             <dl className="nums grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 px-6 pb-5 pt-3 text-[13.5px] leading-5">
-              <dt className="text-ink-soft">Affected finger</dt>
+              <dt className="text-ink-soft">Injured fingers</dt>
+              <dd className="text-right font-semibold text-ink">{injuredSite(patient)}</dd>
+              <dt className="text-ink-soft">Sleeve worn on</dt>
               <dd className="text-right font-semibold text-ink">{injurySite(patient)}</dd>
               <dt className="text-ink-soft">Repair date</dt>
               <dd className="text-right font-semibold text-ink">{formatDateFull(patient.repairDate)}</dd>
@@ -572,6 +574,11 @@ export function PatientRecordPage() {
                     : 'Not set'}
               </dd>
             </dl>
+            <div className="px-6 pb-5">
+              <button type="button" onClick={() => setModal('setup')} className="text-[13.5px] font-semibold text-ink underline decoration-mint decoration-2 underline-offset-4">
+                Edit injured fingers and setup
+              </button>
+            </div>
           </Panel>
             </>
           ) : null}

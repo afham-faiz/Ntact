@@ -15,6 +15,7 @@ import { Runner } from './Runner';
 import { SessionReport } from './SessionReport';
 import { syntheticRecordingFor } from './syntheticDemo';
 import { PATIENT_MEANING } from './words';
+import { injuredSleeveFirst, orderFingers } from '../../domain/fingers';
 
 /** Turns a finished run into a session and stores it. A run in which the target position was never reached leaves nothing behind. */
 export function saveRun(patient: Pick<Patient, 'id' | 'hand'>, setup: ReturnType<typeof resolveAssessment>, result: RunResult, at: Date = new Date()): AssessmentSession | null {
@@ -25,7 +26,8 @@ export function saveRun(patient: Pick<Patient, 'id' | 'hand'>, setup: ReturnType
     timestamp: at.toISOString(),
     hand: patient.hand,
     detectedHand: result.detectedHand,
-    setup,
+    // The fingers picked on the live screen are the ones this session is about.
+    setup: result.marked ? { ...setup, injured: orderFingers(result.marked) } : setup,
     reps: result.reps,
     durationMs: result.durationMs,
     quality: result.quality,
@@ -68,7 +70,7 @@ export function AssessmentFlow({
   const [subject] = useState(() => {
     const state = demoStore.getState();
     const protocol = protocolFor(state.assessmentProtocols, patient.id);
-    const setup = resolveAssessment(assessmentId, patient.finger, protocol.overrides[assessmentId]);
+    const setup = resolveAssessment(assessmentId, injuredSleeveFirst(patient), protocol.overrides[assessmentId]);
     return { patient, setup, reference: usualOf(state.assessmentSessions ?? [], patient.id, assessmentId, setup.focus) };
   });
   const [useReplay, setUseReplay] = useState(replay);

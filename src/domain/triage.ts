@@ -5,13 +5,13 @@
  * are not validated, and they are not diagnostic. They exist so the team can
  * see a prioritised worklist working and decide what the real rules should be.
  *
- *   RED    Same-day review: wound or skin problems, severe or sharply rising pain
+ *   RED    Urgent review: wound or skin problems, severe or sharply rising pain
  *   AMBER  Review soon: sensation flat or worsening, falling adherence, worsening movement
- *   GREEN  No current review trigger   (never "recovering normally"). A clinician may
+ *   GREEN  Routine follow-up: no rule has been met (never "recovering normally"). A clinician may
  *          move a green patient to patient-initiated follow-up; the app never does.
  *
  * Each rule is also routed: sensation results to the surgical team, movement and
- * adherence to hand therapy, wound, skin and pain problems to same-day review.
+ * adherence to hand therapy, wound, skin and pain problems to urgent review.
  * The rules are plain conditions with their thresholds written out. There is no
  * score and no model: a clinician can read exactly why a flag was raised.
  *
@@ -76,9 +76,9 @@ export const DEFAULT_TRIAGE_CONFIG: TriageConfig = {
 };
 
 export const LEVEL_LABEL: Record<TriageLevel, string> = {
-  RED: 'Same-day review',
+  RED: 'Urgent review',
   AMBER: 'Review soon',
-  GREEN: 'No current review trigger',
+  GREEN: 'Routine follow-up',
 };
 
 /** Who each kind of flag is for. Fixed per rule, so the routing is as readable as the rule. */
@@ -97,14 +97,14 @@ export const RULE_ROUTE: Record<TriageRuleId, CareRoute> = {
 export const ROUTE_LABEL: Record<CareRoute, string> = {
   surgeon: 'Surgical team',
   therapist: 'Hand therapy',
-  'same-day': 'Same-day clinic',
+  'same-day': 'Urgent clinic',
   team: 'Care team',
 };
 
 export const ROUTE_REASON: Record<CareRoute, string> = {
   surgeon: 'Sensation results go to the surgical team.',
   therapist: 'Movement and adherence go to hand therapy.',
-  'same-day': 'Wound, skin and pain problems go for same-day review.',
+  'same-day': 'Wound, skin and pain problems go for urgent review.',
   team: 'Raised by hand in this portal.',
 };
 

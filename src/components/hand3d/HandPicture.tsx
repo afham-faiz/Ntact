@@ -57,7 +57,8 @@ export function HandPicture({
   children,
 }: {
   hand: Hand;
-  finger: Finger | null;
+  /** The digits in gold: one, several, all or none. */
+  finger: Finger | readonly Finger[] | null;
   pose?: PoseLike;
   yaw?: number;
   sway?: boolean;

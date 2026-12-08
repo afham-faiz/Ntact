@@ -16,8 +16,8 @@ export interface Hand3DOptions {
   pose?: PoseLike;
   /** A looping animation through these poses. */
   sequence?: readonly PoseStep[];
-  /** The digit drawn in gold; `null` for none. */
-  highlight?: Finger | null;
+  /** The digits drawn in gold: one, a list (any number, all five) or `null` / `[]` for none. */
+  highlight?: Finger | readonly Finger[] | null;
   side?: Hand;
   /** Degrees about the vertical axis: 0 palm to camera, -80 a right hand's little-finger side. */
   yaw?: number;

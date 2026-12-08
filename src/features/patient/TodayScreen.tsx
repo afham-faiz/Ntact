@@ -101,7 +101,14 @@ export function TodayScreen() {
       {/* Masthead: navy, with the day's progress as a quiet line */}
       <div className="on-dark relative rounded-b-[32px] bg-ink px-6 pb-7 pt-[max(18px,env(safe-area-inset-top))] text-white shadow-[0_-600px_0_600px_#14213D] frame:pt-2 frame:shadow-none">
         <div className="flex items-center justify-between">
-          <span className="text-[18px] font-bold leading-6 tracking-[-0.02em]">Ntact</span>
+          <Link
+            to="/home"
+            aria-label="Ntact: back to the home page"
+            title="Back to the Ntact home page"
+            className="-mx-2 -my-1 rounded-[10px] px-2 py-1 text-[18px] font-bold leading-6 tracking-[-0.02em] text-white transition-colors hover:bg-white/10"
+          >
+            Ntact
+          </Link>
           <HelpButton tone="dark" />
         </div>
 

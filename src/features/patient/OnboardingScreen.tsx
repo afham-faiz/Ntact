@@ -3,7 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, ChevronLeft } from 'lucide-react';
 import { useActivePatient } from '../../app/hooks';
 import { HandPicture } from '../../components/hand3d/HandPicture';
+import { FingerPicker } from '../../components/FingerPicker';
 import { Button, Segmented, cx } from '../../components/ui';
+import { injuredFingersOf, injuredWords } from '../../domain/fingers';
 import { demoStore, todayKey } from '../../demo/store';
 import type { Finger, Hand } from '../../domain/types';
 
@@ -20,11 +22,12 @@ const HANDS: { value: Hand; label: string }[] = [
   { value: 'right', label: 'Right hand' },
 ];
 
-const TOTAL = 3;
+const TOTAL = 4;
 
 /**
- * Optional three-step introduction. It asks only for what the patient knows:
- * which finger and when the surgery was. Distances and estimates belong to the
+ * Optional four-step introduction. It asks only for what the patient knows:
+ * which fingers were injured (any number, all or none), which one wears the
+ * sleeve, and when the surgery was. Distances and estimates belong to the
  * clinician's setup, not here. Skipping is always possible.
  */
 export function OnboardingScreen() {
@@ -35,6 +38,7 @@ export function OnboardingScreen() {
   const [step, setStep] = useState(initial);
   const [hand, setHand] = useState<Hand>(patient.hand);
   const [finger, setFinger] = useState<Finger>(patient.finger);
+  const [injured, setInjured] = useState<Finger[]>(() => injuredFingersOf(patient));
   const [repairDate, setRepairDate] = useState(patient.repairDate);
   const today = todayKey();
   const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(repairDate) && repairDate <= today;
@@ -45,7 +49,7 @@ export function OnboardingScreen() {
   };
 
   const finish = () => {
-    demoStore.updateProfile(patient.id, { hand, finger, repairDate: dateValid ? repairDate : patient.repairDate });
+    demoStore.updateProfile(patient.id, { hand, finger, injuredFingers: injured, repairDate: dateValid ? repairDate : patient.repairDate });
     leave();
   };
 
@@ -127,8 +131,35 @@ export function OnboardingScreen() {
 
         {step === 3 ? (
           <>
+            <h1 className="display mt-2 text-[28px] leading-[1.15] text-ink">Which fingers were injured?</h1>
+            <p className="mt-2 text-[15px] leading-6 text-ink-soft">
+              Choose as many as apply. They are shown in gold, and your movement results mark them. You can change this later.
+            </p>
+
+            <HandPicture
+              hand={hand}
+              finger={injured}
+              className="mt-4 h-[220px] rounded-feature"
+              label={`A ${hand} hand seen from the palm, ${injuredWords(injured)} shown in gold`}
+            />
+
+            <Segmented<Hand> options={HANDS} value={hand} onChange={(value) => setHand(value)} label="Affected hand" block className="mt-4" />
+
+            <FingerPicker value={injured} onChange={setInjured} label="Injured fingers" className="mt-3" />
+            <p className="mt-2 text-[13px] leading-5 text-ink-soft">
+              {injured.length === 0
+                ? 'Not sure yet? Leave it at none and your care team can set it.'
+                : `Marked: ${injuredWords(injured)}.`}
+            </p>
+          </>
+        ) : null}
+
+        {step === 4 ? (
+          <>
             <h1 className="display mt-2 text-[28px] leading-[1.15] text-ink">Which finger is wearing the sleeve?</h1>
-            <p className="mt-2 text-[15px] leading-6 text-ink-soft">This sets up the pictures in the app. You can change it later.</p>
+            <p className="mt-2 text-[15px] leading-6 text-ink-soft">
+              The sensation test is done on one fingertip at a time, the one with the sleeve on. You can change it later.
+            </p>
 
             <HandPicture
               hand={hand}
@@ -137,9 +168,7 @@ export function OnboardingScreen() {
               label={`A ${hand} hand seen from the palm with the sleeve on the ${finger === 'thumb' ? 'thumb' : `${finger} finger`}, shown in gold`}
             />
 
-            <Segmented<Hand> options={HANDS} value={hand} onChange={(value) => setHand(value)} label="Affected hand" block className="mt-4" />
-
-            <div role="radiogroup" aria-label="Affected finger" className="mt-3 grid grid-cols-5 gap-1.5">
+            <div role="radiogroup" aria-label="Finger wearing the sleeve" className="mt-4 grid grid-cols-5 gap-1.5">
               {FINGERS.map((option) => {
                 const selected = option.value === finger;
                 return (

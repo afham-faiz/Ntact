@@ -219,7 +219,14 @@ export interface Patient {
   name: string;
   firstName: string;
   hand: Hand;
+  /** The finger the wearable's sleeve is on: the one the sensation test is done on. */
   finger: Finger;
+  /**
+   * Every finger that was injured: one, several, all five, or none marked yet.
+   * Absent on records saved before it existed; read it with `injuredFingersOf`,
+   * which then falls back to `finger`.
+   */
+  injuredFingers?: Finger[];
   /** Short, generic injury context. Fictional. */
   injury: string;
   repairDate: string;
@@ -230,7 +237,7 @@ export interface Patient {
 
 // ---------- Clinician triage (provisional rules, see domain/triage.ts) ----------
 
-/** GREEN means "no current review trigger". It never means "recovering normally". */
+/** GREEN means "routine follow-up": no rule has been met. It never means "recovering normally". */
 export type TriageLevel = 'RED' | 'AMBER' | 'GREEN';
 
 export type TriageRuleId =
