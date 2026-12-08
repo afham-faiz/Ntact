@@ -19,3 +19,6 @@ local/
 # TypeScript build cache
 *.tsbuildinfo
 
+
+# Spoken instructions are switched off on the site for now: the recordings are not uploaded.
+public/voice/

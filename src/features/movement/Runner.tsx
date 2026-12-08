@@ -51,6 +51,9 @@ export const CAMERA_COPY: Record<CameraFailure, { title: string; body: string }>
   failed: { title: 'The camera couldn’t start', body: 'Try again. If it keeps happening, reload the page.' },
 };
 
+/** Spoken instructions (the recorded voice in public/voice, or the device voice). Off: no control is shown and nothing is said. */
+const VOICE_ENABLED = false;
+
 const PREFERENCES = { setup: 'ntact.movement.setup', voice: 'ntact.movement.voice', sound: 'ntact.movement.sound' };
 
 function readPreference(key: string): string | null {
@@ -547,7 +550,8 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
     return isSetup(saved) ? saved : defaultSetup();
   });
   const [facing, setFacing] = useState<Facing>(() => defaultFacing(cameraSetup));
-  const [voice, setVoice] = useState(() => typeof window !== 'undefined' && readPreference(PREFERENCES.voice) === 'on');
+  // Spoken instructions are switched off for now, whatever was saved before. Set VOICE_ENABLED to bring them back.
+  const [voice, setVoice] = useState(() => VOICE_ENABLED && typeof window !== 'undefined' && readPreference(PREFERENCES.voice) === 'on');
   const [sound, setSound] = useState(() => typeof window === 'undefined' || readPreference(PREFERENCES.sound) !== 'off');
   const [debug, setDebug] = useState(debugInitially);
   const [cameras, setCameras] = useState(1);
@@ -813,7 +817,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
                     </div>
                   ) : null}
 
-                  {Cues.voiceAvailable ? (
+                  {VOICE_ENABLED && Cues.voiceAvailable ? (
                     <label className="mt-2 flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[13.5px] leading-5 text-ink-soft">
                       <span>Spoken instructions{facing === 'environment' ? ' (useful when you can’t see the screen)' : ''}</span>
                       <input
@@ -971,7 +975,7 @@ export function Runner({ setup, hand: expected, title, recording = null, audienc
                   {sound ? <SpeakerHigh size={19} aria-hidden="true" /> : <SpeakerSlash size={19} aria-hidden="true" />}
                 </button>
                 </Tip>
-                {setup ? (
+                {VOICE_ENABLED && setup ? (
                   <Tip text={voice ? 'Spoken instructions are on. Tap to stop them.' : 'Hear each instruction read out, for when you can’t see the screen.'}>
                     <button
                       type="button"
